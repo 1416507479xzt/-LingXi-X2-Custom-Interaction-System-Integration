@@ -13,9 +13,8 @@
 - [当前使用的模型与语音服务](#当前使用的模型与语音服务)
 - [当前验证状态](#当前验证状态)
 - [执行窗口与设备](#执行窗口与设备)
-- [首次部署与更新离线包](#首次部署与更新离线包)
+- [首次部署与更新离线包](#首次部署与更新离线包)（含[日常启动与反馈网页](#每次启动自研交互与查看食堂反馈)）
 - [使用当前电脑部署到另一台X2旗舰版V1.0.0](#使用当前电脑部署到另一台x2旗舰版v100)
-- [每次启动自研交互与查看食堂反馈](#每次启动自研交互与查看食堂反馈)
 - [恢复原生交互](#恢复原生交互)
 - [常见问题](#常见问题)
 - [演示视频](#演示视频)
@@ -132,6 +131,121 @@ chmod 600 /home/agi/eldercare-x2/eldercare_x2/.env
 ```
 
 Key由Agent自动读取，后续不用反复粘贴。现有环境变量优先于文件；不要把 `X2_ONLY_VOICE_CONFIRMED` 写进 `.env`。配置、Key、录音及真实反馈不提交Git或放进离线包。更多逐层探针见[完整部署指南](docs/zh-CN/reproduce-on-x2.md)。
+
+### 每次启动自研交互与查看食堂反馈
+
+按以下顺序连接机器人、切换模式、启动自研交互并查看反馈表。动态地址与日志编号由运行时生成。
+
+#### 1. 电脑PowerShell：SSH登录PC2
+
+```powershell
+$RobotIp = (Read-Host '输入机器人当前 Wi-Fi IP').Trim()
+if ([string]::IsNullOrWhiteSpace($RobotIp)) { throw '机器人 IP 不能为空' }
+ssh -o ServerAliveInterval=15 -o ServerAliveCountMax=3 "agi@${RobotIp}"
+```
+
+已经在PC2 SSH窗口时跳过。若掉线回到 `PS C:\...>`，先重新连接，不继续输入Linux命令。
+
+<a id="原生交互模块切换重启与恢复"></a>
+
+#### 2. PC2 SSH：切换only_voice
+
+先停止旧自研Agent和诊断脚本。若本次已经完成模式设置、原生agent重启和实际行为确认，可直接跳到第5步。新开机或状态不确定时重新核对。
+
+```bash
+source /home/agi/aimdk/install/local_setup.bash
+ros2 service call /aimdk_5Fmsgs/srv/SetAgentPropertiesRequest aimdk_msgs/srv/SetAgentPropertiesRequest "{contents: {properties: [{key: {value: 2}, value: 'only_voice'}]}}"
+```
+
+等服务返回 `response` 再继续。手头机器可返回 `code=0/status.value=0 (UNKNOWN)`，不能单凭此响应宣称切换成功。`only_voice`用于保留自研接入需要的原生语音链路，暂停原生大模型问答；不是把整个原生agent永远关掉。
+
+#### 3. PC2进入PC3，逐条重启原生agent
+
+从PC2连接固定地址的PC3：
+
+```bash
+ssh agi@10.0.1.42
+```
+
+输入密码并核对SoC2横幅后，在PC3执行：
+
+```bash
+aima em stop-app agent
+```
+
+等停止成功，再执行：
+
+```bash
+aima em start-app agent
+```
+
+确认启动成功，再执行：
+
+```bash
+exit
+```
+
+返回PC2。不要把两条aima命令当成PC2命令；不要用 `stop-all` 或修改运控模块。
+
+若启动返回 `500 Server Error` 或 `Process "agent" already running`，先保留输出，通过 `aima em get-app agent` 只读核查PC3应用状态，结合现场行为判断；不将报错视为启动成功，不盲目重复重启或杀进程。
+
+#### 4. PC2：确认实际模式
+
+先不启动自研Agent，用原生唤醒词问“现在几点”，确认原生大模型不再回答，并结合原生agent启动结果和已验证的收音链路核对。仅仅没有声音不能证明模式成功。
+
+需要动作时由操作者通过原生控制方式让机器人稳定站立，并留出动作空间。程序不会自动从零力矩切换成站立。
+
+#### 5. PC2 SSH：启动自研语音、表情和动作
+
+```bash
+cd /home/agi/eldercare-x2/eldercare_x2
+source /home/agi/aimdk/install/local_setup.bash
+mkdir -p logs
+SESSION_ID=$(date +%Y%m%d_%H%M%S)
+export DOUBAO_ASR_HOTWORDS='["灵犀"]'
+export X2_ONLY_VOICE_CONFIRMED=1
+python3 scripts/run_robot_agent.py --transport aimdk --enable-robot-audio --competition-mode --health-semantic model --llm-model doubao-seed-2-0-mini-260428 --presentation-backend aimdk --enable-robot-presentation --enable-robot-motion --vad-idle-seconds 1.5 --aimdk-streaming-asr --dining-feedback-records data/dining_feedback.jsonl --log-file "logs/autonomy_${SESSION_ID}.log" --metrics-file "logs/autonomy_${SESSION_ID}_metrics.json"
+```
+
+保持这个窗口运行，等预检通过并显示等待唤醒/会话就绪，再说“你好灵犀”，等它询问状态后回答。终端会显示ASR、模型回答、TTS及表现服务日志；声音和物理动作是否完成需现场观察。
+
+| 参数/命令 | 用途 |
+|---|---|
+| `source ...local_setup.bash` | 为当前SSH会话加载AimDK；新开会话要重新加载 |
+| `X2_ONLY_VOICE_CONFIRMED=1` | 人工确认标志；不会替你切模式 |
+| `--presentation-backend aimdk`与两个enable开关 | 启用真机表情及动作；模型从目录选一项或null |
+| `--vad-idle-seconds 1.5` | 收音停止但缺END时的有界片段收尾 |
+| `--aimdk-streaming-asr` | 收音期间开始连接和上传ASR |
+| `--dining-feedback-records` | 反馈保存位置，与下面网页入口一致 |
+| `mkdir -p logs`、`SESSION_ID`、两个日志参数 | 目录已存在时复用，每次运行生成独立日志与耗时文件 |
+
+日志落在机器人项目 `logs/` 内，不是录音文件。开发测试建议保留；若只需日常演示，可从启动命令删去 `--log-file`、`--metrics-file`及各自紧随的路径，终端仍显示信息，食堂保存不受影响。
+
+#### 6. 电脑另开PowerShell：打开食堂反馈表
+
+不要关闭运行Agent的SSH窗口，也不要在机器人终端输入Windows路径。电脑仓库根目录执行：
+
+```powershell
+.\open_dining_dashboard.cmd
+```
+
+使用现成交付包时，在电脑的 `x2_v1_handoff` 目录执行同一条命令。网页会自动查找机器人上的ZIP部署，兼容 `eldercare-x2` 和带提交号的目录；多套部署同时存在时，在新SSH窗口选择与本次Agent相同的目录，不会自动读取隔离备份。无需修改脚本中的路径。
+
+按提示输入当前Wi-Fi IP，并在新SSH窗口自行输入密码，连通后浏览器自动打开。默认从本地18765–18775中选择可用端口，例如 `http://127.0.0.1:18765/`；以脚本实际打印的地址为准，保留网页SSH连接窗口。
+
+**网页只负责查看，Agent负责保存。** 对机器人说食堂意见，等复述后明确确认，Agent才写入机器人上的 `data/dining_feedback.jsonl`。不开网页、关闭网页都不影响运行中的Agent保存；以后打开网页可查看历史记录。网页的 `new` 是记录状态，不代表已实际提交给食堂工作人员。
+
+#### 7. 测试与停止
+
+观察语音是否完整、表情是否可见、动作是否完整收回且站立稳定。可依次测试“今天感觉不错”“今天有什么注意事项”，以及挥手、间隔至少8秒后双手比心；再完成一条食堂反馈确认并核对网页。
+
+结束时在Agent窗口按 `Ctrl+C`，退出后执行：
+
+```bash
+unset X2_ONLY_VOICE_CONFIRMED DOUBAO_ASR_HOTWORDS
+```
+
+它只清理当前终端的临时标志，不删除 `.env`、日志和反馈，也不恢复原生问答。关闭反馈网页的SSH窗口只结束查看服务；恢复原生问答按下一节执行。
 
 ## 使用当前电脑部署到另一台X2旗舰版V1.0.0
 
@@ -309,121 +423,6 @@ exit
 ```
 
 此时不启动自研Agent，说原生唤醒词并问“现在几点”，实际听到原生回答才算恢复完成。关闭网页SSH窗口只停止查看服务，不删除反馈；清理环境变量或退出SSH不会自动恢复normal。
-
-## 每次启动自研交互与查看食堂反馈
-
-按以下顺序连接机器人、切换模式、启动自研交互并查看反馈表。动态地址与日志编号由运行时生成。
-
-### 1. 电脑PowerShell：SSH登录PC2
-
-```powershell
-$RobotIp = (Read-Host '输入机器人当前 Wi-Fi IP').Trim()
-if ([string]::IsNullOrWhiteSpace($RobotIp)) { throw '机器人 IP 不能为空' }
-ssh -o ServerAliveInterval=15 -o ServerAliveCountMax=3 "agi@${RobotIp}"
-```
-
-已经在PC2 SSH窗口时跳过。若掉线回到 `PS C:\...>`，先重新连接，不继续输入Linux命令。
-
-<a id="原生交互模块切换重启与恢复"></a>
-
-### 2. PC2 SSH：切换only_voice
-
-先停止旧自研Agent和诊断脚本。若本次已经完成模式设置、原生agent重启和实际行为确认，可直接跳到第5步。新开机或状态不确定时重新核对。
-
-```bash
-source /home/agi/aimdk/install/local_setup.bash
-ros2 service call /aimdk_5Fmsgs/srv/SetAgentPropertiesRequest aimdk_msgs/srv/SetAgentPropertiesRequest "{contents: {properties: [{key: {value: 2}, value: 'only_voice'}]}}"
-```
-
-等服务返回 `response` 再继续。手头机器可返回 `code=0/status.value=0 (UNKNOWN)`，不能单凭此响应宣称切换成功。`only_voice`用于保留自研接入需要的原生语音链路，暂停原生大模型问答；不是把整个原生agent永远关掉。
-
-### 3. PC2进入PC3，逐条重启原生agent
-
-从PC2连接固定地址的PC3：
-
-```bash
-ssh agi@10.0.1.42
-```
-
-输入密码并核对SoC2横幅后，在PC3执行：
-
-```bash
-aima em stop-app agent
-```
-
-等停止成功，再执行：
-
-```bash
-aima em start-app agent
-```
-
-确认启动成功，再执行：
-
-```bash
-exit
-```
-
-返回PC2。不要把两条aima命令当成PC2命令；不要用 `stop-all` 或修改运控模块。
-
-若启动返回 `500 Server Error` 或 `Process "agent" already running`，先保留输出，通过 `aima em get-app agent` 只读核查PC3应用状态，结合现场行为判断；不将报错视为启动成功，不盲目重复重启或杀进程。
-
-### 4. PC2：确认实际模式
-
-先不启动自研Agent，用原生唤醒词问“现在几点”，确认原生大模型不再回答，并结合原生agent启动结果和已验证的收音链路核对。仅仅没有声音不能证明模式成功。
-
-需要动作时由操作者通过原生控制方式让机器人稳定站立，并留出动作空间。程序不会自动从零力矩切换成站立。
-
-### 5. PC2 SSH：启动自研语音、表情和动作
-
-```bash
-cd /home/agi/eldercare-x2/eldercare_x2
-source /home/agi/aimdk/install/local_setup.bash
-mkdir -p logs
-SESSION_ID=$(date +%Y%m%d_%H%M%S)
-export DOUBAO_ASR_HOTWORDS='["灵犀"]'
-export X2_ONLY_VOICE_CONFIRMED=1
-python3 scripts/run_robot_agent.py --transport aimdk --enable-robot-audio --competition-mode --health-semantic model --llm-model doubao-seed-2-0-mini-260428 --presentation-backend aimdk --enable-robot-presentation --enable-robot-motion --vad-idle-seconds 1.5 --aimdk-streaming-asr --dining-feedback-records data/dining_feedback.jsonl --log-file "logs/autonomy_${SESSION_ID}.log" --metrics-file "logs/autonomy_${SESSION_ID}_metrics.json"
-```
-
-保持这个窗口运行，等预检通过并显示等待唤醒/会话就绪，再说“你好灵犀”，等它询问状态后回答。终端会显示ASR、模型回答、TTS及表现服务日志；声音和物理动作是否完成需现场观察。
-
-| 参数/命令 | 用途 |
-|---|---|
-| `source ...local_setup.bash` | 为当前SSH会话加载AimDK；新开会话要重新加载 |
-| `X2_ONLY_VOICE_CONFIRMED=1` | 人工确认标志；不会替你切模式 |
-| `--presentation-backend aimdk`与两个enable开关 | 启用真机表情及动作；模型从目录选一项或null |
-| `--vad-idle-seconds 1.5` | 收音停止但缺END时的有界片段收尾 |
-| `--aimdk-streaming-asr` | 收音期间开始连接和上传ASR |
-| `--dining-feedback-records` | 反馈保存位置，与下面网页入口一致 |
-| `mkdir -p logs`、`SESSION_ID`、两个日志参数 | 目录已存在时复用，每次运行生成独立日志与耗时文件 |
-
-日志落在机器人项目 `logs/` 内，不是录音文件。开发测试建议保留；若只需日常演示，可从启动命令删去 `--log-file`、`--metrics-file`及各自紧随的路径，终端仍显示信息，食堂保存不受影响。
-
-### 6. 电脑另开PowerShell：打开食堂反馈表
-
-不要关闭运行Agent的SSH窗口，也不要在机器人终端输入Windows路径。电脑仓库根目录执行：
-
-```powershell
-.\open_dining_dashboard.cmd
-```
-
-使用现成交付包时，在电脑的 `x2_v1_handoff` 目录执行同一条命令。网页会自动查找机器人上的ZIP部署，兼容 `eldercare-x2` 和带提交号的目录；多套部署同时存在时，在新SSH窗口选择与本次Agent相同的目录，不会自动读取隔离备份。无需修改脚本中的路径。
-
-按提示输入当前Wi-Fi IP，并在新SSH窗口自行输入密码，连通后浏览器自动打开。默认从本地18765–18775中选择可用端口，例如 `http://127.0.0.1:18765/`；以脚本实际打印的地址为准，保留网页SSH连接窗口。
-
-**网页只负责查看，Agent负责保存。** 对机器人说食堂意见，等复述后明确确认，Agent才写入机器人上的 `data/dining_feedback.jsonl`。不开网页、关闭网页都不影响运行中的Agent保存；以后打开网页可查看历史记录。网页的 `new` 是记录状态，不代表已实际提交给食堂工作人员。
-
-### 7. 测试与停止
-
-观察语音是否完整、表情是否可见、动作是否完整收回且站立稳定。可依次测试“今天感觉不错”“今天有什么注意事项”，以及挥手、间隔至少8秒后双手比心；再完成一条食堂反馈确认并核对网页。
-
-结束时在Agent窗口按 `Ctrl+C`，退出后执行：
-
-```bash
-unset X2_ONLY_VOICE_CONFIRMED DOUBAO_ASR_HOTWORDS
-```
-
-它只清理当前终端的临时标志，不删除 `.env`、日志和反馈，也不恢复原生问答。关闭反馈网页的SSH窗口只结束查看服务；恢复原生问答按下一节执行。
 
 ## 恢复原生交互
 
