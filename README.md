@@ -265,6 +265,16 @@ if (-not (Test-Path -LiteralPath '.\.env')) { throw '未找到私有.env，请�
 Get-Content .\dist\x2_v1_handoff\source-commit.txt
 ```
 
+执行上面第一行后，PowerShell会暂停并显示“输入电脑上的仓库根目录：”。此时只粘贴电脑上项目文件夹的完整路径，然后按回车；不要再次粘贴整条命令，也不要输入 `cd` 或添加引号。这是电脑路径，不是机器人的 `/home/agi/...` 路径。
+
+当前开发电脑的填写示例（只复制下面一行）：
+
+```text
+C:\Users\LENOVO\Desktop\2026浙江省数智【具身智能应用实践赛道】文件\智慧养老\智慧养老_参赛源码
+```
+
+其他电脑或项目位置已改变时，填写实际存放 `README.md`、`scripts` 和 `dist` 的仓库根目录，不照抄示例。输入路径后，继续执行代码块中的 `Set-Location`、交付包检查、配置文件检查及版本查看命令。
+
 确认使用的是要复现的交付版本。已有交付包无需重新构建；如需把已更新的本地源码重新打包，在仓库根目录执行 `python scripts/build_v1_handoff.py`。私有Key、旧机器人日志和真实反馈不包含在交付ZIP中。
 
 ### 步骤2：电脑PowerShell上传程序
