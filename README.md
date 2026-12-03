@@ -169,17 +169,38 @@ ssh agi@10.0.1.42
 
 输入密码并核对SoC2横幅后，在PC3执行：
 
+先记录当前Agent的PID及启动时间：
+
+```bash
+ps -eo pid,ppid,lstart,etime,comm | awk 'NR==1 || $NF=="Agent"'
+```
+
+只执行一次停止命令：
+
 ```bash
 aima em stop-app agent
 ```
 
-等停止成功，再执行：
+停止返回成功后，等待5秒再做只读核对：
+
+```bash
+sleep 5
+ps -eo pid,ppid,lstart,etime,comm | awk 'NR==1 || $NF=="Agent"'
+timeout 10s aima em get-app agent
+printf '查询退出码：%s\n' "$?"
+```
+
+- 若已出现新PID或新的启动时间，且管理查询正常，不再执行启动命令；返回PC2验证模式、收音及实际语音。
+- 仅当Agent进程未出现、管理查询正常且未报告正在启停时，才执行下面的启动命令一次。
+- 若旧进程仍在、管理查询超时或报错，先停在本步骤保留输出，不重复启停或杀进程。
 
 ```bash
 aima em start-app agent
 ```
 
-确认启动成功，再执行：
+如果启动返回 `already running`，不要再次启动；核对报错PID的启动时间和管理状态，再验证实际功能。独立500错误不能一概当作重复启动。上述检查也不能保证不存在并发启动，最终以进程状态和现场功能为准。
+
+确认已出现新Agent且管理查询正常后，返回PC2：
 
 ```bash
 exit
@@ -334,19 +355,38 @@ ssh agi@10.0.1.42
 
 ### 步骤6：机器人PC3逐条重启原生agent
 
-先执行：
+先记录当前Agent的PID及启动时间：
+
+```bash
+ps -eo pid,ppid,lstart,etime,comm | awk 'NR==1 || $NF=="Agent"'
+```
+
+只执行一次停止命令：
 
 ```bash
 aima em stop-app agent
 ```
 
-等停止成功，再执行：
+停止返回成功后，等待5秒再做只读核对：
+
+```bash
+sleep 5
+ps -eo pid,ppid,lstart,etime,comm | awk 'NR==1 || $NF=="Agent"'
+timeout 10s aima em get-app agent
+printf '查询退出码：%s\n' "$?"
+```
+
+- 若已出现新PID或新的启动时间，且管理查询正常，不再执行启动命令；返回PC2验证模式、收音及实际语音。
+- 仅当Agent进程未出现、管理查询正常且未报告正在启停时，才执行下面的启动命令一次。
+- 若旧进程仍在、管理查询超时或报错，先停在本步骤保留输出，不重复启停或杀进程。
 
 ```bash
 aima em start-app agent
 ```
 
-等启动成功，再执行：
+如果启动返回 `already running`，不要再次启动；核对报错PID的启动时间和管理状态，再验证实际功能。独立500错误不能一概当作重复启动。上述检查也不能保证不存在并发启动，最终以进程状态和现场功能为准。
+
+确认已出现新Agent且管理查询正常后，返回PC2：
 
 ```bash
 exit
@@ -429,19 +469,38 @@ ros2 service call /aimdk_5Fmsgs/srv/SetAgentPropertiesRequest aimdk_msgs/srv/Set
 ssh agi@10.0.1.42
 ```
 
-进入PC3后，先停止：
+进入PC3后，先记录当前Agent的PID及启动时间：
+
+```bash
+ps -eo pid,ppid,lstart,etime,comm | awk 'NR==1 || $NF=="Agent"'
+```
+
+只执行一次停止命令：
 
 ```bash
 aima em stop-app agent
 ```
 
-等停止成功，再启动：
+停止返回成功后，等待5秒再做只读核对：
+
+```bash
+sleep 5
+ps -eo pid,ppid,lstart,etime,comm | awk 'NR==1 || $NF=="Agent"'
+timeout 10s aima em get-app agent
+printf '查询退出码：%s\n' "$?"
+```
+
+- 若已出现新PID或新的启动时间，且管理查询正常，不再执行启动命令；返回PC2验证模式、收音及实际语音。
+- 仅当Agent进程未出现、管理查询正常且未报告正在启停时，才执行下面的启动命令一次。
+- 若旧进程仍在、管理查询超时或报错，先停在本步骤保留输出，不重复启停或杀进程。
 
 ```bash
 aima em start-app agent
 ```
 
-等启动成功，再返回PC2：
+如果启动返回 `already running`，不要再次启动；核对报错PID的启动时间和管理状态，再验证实际功能。独立500错误不能一概当作重复启动。上述检查也不能保证不存在并发启动，最终以进程状态和现场功能为准。
+
+确认已出现新Agent且管理查询正常后，返回PC2：
 
 ```bash
 exit
@@ -466,13 +525,38 @@ ssh agi@10.0.1.42
 
 进入已核对的PC3后，逐条执行、每步确认成功再继续：
 
+先记录当前Agent的PID及启动时间：
+
+```bash
+ps -eo pid,ppid,lstart,etime,comm | awk 'NR==1 || $NF=="Agent"'
+```
+
+只执行一次停止命令：
+
 ```bash
 aima em stop-app agent
 ```
 
+停止返回成功后，等待5秒再做只读核对：
+
+```bash
+sleep 5
+ps -eo pid,ppid,lstart,etime,comm | awk 'NR==1 || $NF=="Agent"'
+timeout 10s aima em get-app agent
+printf '查询退出码：%s\n' "$?"
+```
+
+- 若已出现新PID或新的启动时间，且管理查询正常，不再执行启动命令；返回PC2验证模式、收音及实际语音。
+- 仅当Agent进程未出现、管理查询正常且未报告正在启停时，才执行下面的启动命令一次。
+- 若旧进程仍在、管理查询超时或报错，先停在本步骤保留输出，不重复启停或杀进程。
+
 ```bash
 aima em start-app agent
 ```
+
+如果启动返回 `already running`，不要再次启动；核对报错PID的启动时间和管理状态，再验证实际功能。独立500错误不能一概当作重复启动。上述检查也不能保证不存在并发启动，最终以进程状态和现场功能为准。
+
+确认已出现新Agent且管理查询正常后，返回PC2：
 
 ```bash
 exit
@@ -482,13 +566,15 @@ exit
 
 ## 常见问题
 
+2026-12-03日志已确认原生Agent停止等待10秒后被EM强制终止，随后EM在手动启动前启动了新进程。README的四处切换/恢复流程均改为先查状态、按需启动；不修改原生守护、系统服务或SDK。启动来源及退出超时根因仍待确认，详见[本次分析](docs/zh-CN/2026-12-03-native-agent-restart-analysis.md)。
+
 | 现象 | 先检查什么 |
 |---|---|
 | Windows提示source、python3或Linux路径不存在 | SSH是否断开了？先重新登录PC2 |
 | Python找不到 `/home/agi/scripts/...` | 是否漏了 `cd /home/agi/eldercare-x2/eldercare_x2` |
 | `The passed service type is invalid` | 在PC2重新source AimDK，再核对接口 |
 | aima列表里没有agent | 是否在PC2执行？手头机器原生agent在PC3 |
-| `already running / 500` | 保留输出并核查PC3实际应用状态；不视为成功，不盲目重启或杀进程 |
+| `already running / 500` | 已确认过旧Agent退出后EM先启动新Agent、随后手动启动重复的情况；查PID/启动时间、管理状态及实际功能，不重复启停。[日志分析](docs/zh-CN/2026-12-03-native-agent-restart-analysis.md) |
 | 没表情或动作 | 是否开启对应参数？检查表现回执、冷却、控制权、站立；accepted不等于已完成 |
 | 网页启动报Bash的compile语法错误 | 旧版网页工具在PowerShell 5.1传递引号时出错；电脑端更新 `scripts/open_dining_dashboard.ps1`，无需重传机器人程序或清空反馈。修正见2026-12-03的CHANGELOG |
 | 网页打不开 | 是否在电脑运行入口、完成密码输入并保留SSH窗口？使用脚本打印的本地URL |
