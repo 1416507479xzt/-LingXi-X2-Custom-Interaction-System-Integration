@@ -64,7 +64,11 @@ if ($Container) {
     $remoteCommand = "cd /home/agi/eldercare-container && bash run.sh dashboard --port $Port"
 } else {
     $sourceBase64 = [Convert]::ToBase64String([System.IO.File]::ReadAllBytes($locatorPath))
-    $remoteCommand = "python3 -u -c `"import base64;exec(compile(base64.b64decode('$sourceBase64'),'robot_project.py','exec'))`" --records $RecordsPath --port $Port"
+    # Avoid embedded double quotes: Windows PowerShell 5.1 strips them when
+    # passing a native argument to ssh.exe. POSIX single-quote escaping survives.
+    $pythonCode = "import base64;exec(compile(base64.b64decode('$sourceBase64'),'robot_project.py','exec'))"
+    $quotedPython = "'" + $pythonCode.Replace("'", "'\''") + "'"
+    $remoteCommand = "python3 -u -c $quotedPython --records $RecordsPath --port $Port"
     if ($ProjectDir) {
         $directoryBase64 = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($ProjectDir))
         $remoteCommand += " --project-dir-b64 $directoryBase64"

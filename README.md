@@ -475,6 +475,7 @@ exit
 | aima列表里没有agent | 是否在PC2执行？手头机器原生agent在PC3 |
 | `already running / 500` | 保留输出并核查PC3实际应用状态；不视为成功，不盲目重启或杀进程 |
 | 没表情或动作 | 是否开启对应参数？检查表现回执、冷却、控制权、站立；accepted不等于已完成 |
+| 网页启动报Bash的compile语法错误 | 旧版网页工具在PowerShell 5.1传递引号时出错；电脑端更新 `scripts/open_dining_dashboard.ps1`，无需重传机器人程序或清空反馈。修正见2026-12-03的CHANGELOG |
 | 网页打不开 | 是否在电脑运行入口、完成密码输入并保留SSH窗口？使用脚本打印的本地URL |
 | 网页没有新记录 | Agent是否运行、意见是否明确确认、Agent与网页是否读取同一JSONL路径 |
 

@@ -81,6 +81,14 @@ class ReproductionPortabilityTests(unittest.TestCase):
             result = subprocess.run(['powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass',
                 '-Command', command], capture_output=True, text=True, check=True)
             remote = json.loads(result.stdout)['RemoteCommand']
+            # Exercise native argument marshalling, which CheckOnly JSON bypasses.
+            # This is the same PowerShell -> native argv boundary as ssh.exe.
+            capture = home / 'capture.py'
+            capture.write_text('import sys,json;print(json.dumps(sys.argv[1:]))', encoding='utf-8')
+            transport = "$remote = @'\n" + remote + "\n'@\n& '" + os.sys.executable + "' '" + str(capture) + "' $remote"
+            result = subprocess.run(['powershell.exe', '-NoProfile', '-Command', transport],
+                                    capture_output=True, text=True, check=True)
+            self.assertEqual(json.loads(result.stdout), [remote])
             argv = shlex.split(remote)
             self.assertEqual(argv[:3], ['python3', '-u', '-c'])
             self.assertLess(len(remote), 30000)
