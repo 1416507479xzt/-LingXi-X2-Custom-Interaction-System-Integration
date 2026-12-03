@@ -374,33 +374,28 @@ python3 scripts/run_robot_agent.py --transport aimdk --enable-robot-audio --comp
 
 ### 步骤8：电脑另开PowerShell打开反馈网页
 
-不要关闭Agent窗口。另开电脑PowerShell，以下命令每次只复制一个代码框，执行完再继续。
+不要关闭Agent窗口。另开电脑PowerShell，只需复制以下两个代码框。
 
-先只执行这一行：
+**第一步：整体复制并执行下面这段命令。** 它会暂停，等待你输入仓库根目录；输入后自动检查路径、进入交付目录并打开网页工具，无需再执行其他目录切换或启动命令。
 
 ```powershell
-$ProjectDir = (Read-Host '输入电脑上的仓库根目录').Trim().Trim('"')
+& {
+    $ProjectDir = (Read-Host '输入电脑上的仓库根目录').Trim().Trim('"')
+    if ([string]::IsNullOrWhiteSpace($ProjectDir)) { throw '仓库根目录不能为空，请重新执行本段命令并填写路径' }
+    $HandoffDir = Join-Path $ProjectDir 'dist\x2_v1_handoff'
+    if (-not (Test-Path -LiteralPath (Join-Path $HandoffDir 'open_dining_dashboard.cmd') -PathType Leaf)) { throw '未找到网页入口，请确认填写的是仓库根目录且交付包已准备好' }
+    Set-Location -LiteralPath $HandoffDir -ErrorAction Stop
+    & .\open_dining_dashboard.cmd
+}
 ```
 
-出现“输入电脑上的仓库根目录：”后，不能留空或直接按回车。当前开发电脑只粘贴下面这一行路径，然后按回车（不加 `cd`，不加引号）：
+**第二步：出现“输入电脑上的仓库根目录：”后，只粘贴下面这一行，再按回车。** 不加 `cd`，不加引号，也不要留空。第二个代码框是路径输入值，不是独立执行的PowerShell命令。
 
 ```text
 C:\Users\LENOVO\Desktop\2026浙江省数智【具身智能应用实践赛道】文件\智慧养老\智慧养老_参赛源码
 ```
 
-这是电脑上的仓库根目录，不是机器人路径，也不是 `dist\x2_v1_handoff` 子目录。其他电脑填写自己的实际仓库位置。若刚才留空导致Join-Path报错，重新执行上面的Read-Host命令并填写路径即可。
-
-回到 `PS C:\...>` 提示符后，再单独执行：
-
-```powershell
-Set-Location -LiteralPath (Join-Path $ProjectDir 'dist\x2_v1_handoff')
-```
-
-成功进入交付目录后，再单独执行：
-
-```powershell
-.\open_dining_dashboard.cmd
-```
+这是电脑上的仓库根目录，不是机器人路径，也不是 `dist\x2_v1_handoff` 子目录。其他电脑填写实际仓库位置。按回车后会自动继续打开网页工具。
 
 按提示输入新机器人当前PC2的Wi-Fi IP，在新开的SSH窗口输入密码；连通后浏览器自动打开。保留网页SSH窗口。若有多套部署，选择与当前Agent一致的 `/home/agi/eldercare-x2/eldercare_x2`。实际浏览地址以启动工具输出为准。
 
