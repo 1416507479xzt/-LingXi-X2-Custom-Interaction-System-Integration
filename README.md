@@ -374,11 +374,31 @@ python3 scripts/run_robot_agent.py --transport aimdk --enable-robot-audio --comp
 
 ### 步骤8：电脑另开PowerShell打开反馈网页
 
-不要关闭Agent窗口。另开电脑PowerShell，进入本仓库的交付目录并打开网页入口：
+不要关闭Agent窗口。另开电脑PowerShell，以下命令每次只复制一个代码框，执行完再继续。
+
+先只执行这一行：
 
 ```powershell
 $ProjectDir = (Read-Host '输入电脑上的仓库根目录').Trim().Trim('"')
+```
+
+出现“输入电脑上的仓库根目录：”后，不能留空或直接按回车。当前开发电脑只粘贴下面这一行路径，然后按回车（不加 `cd`，不加引号）：
+
+```text
+C:\Users\LENOVO\Desktop\2026浙江省数智【具身智能应用实践赛道】文件\智慧养老\智慧养老_参赛源码
+```
+
+这是电脑上的仓库根目录，不是机器人路径，也不是 `dist\x2_v1_handoff` 子目录。其他电脑填写自己的实际仓库位置。若刚才留空导致Join-Path报错，重新执行上面的Read-Host命令并填写路径即可。
+
+回到 `PS C:\...>` 提示符后，再单独执行：
+
+```powershell
 Set-Location -LiteralPath (Join-Path $ProjectDir 'dist\x2_v1_handoff')
+```
+
+成功进入交付目录后，再单独执行：
+
+```powershell
 .\open_dining_dashboard.cmd
 ```
 
