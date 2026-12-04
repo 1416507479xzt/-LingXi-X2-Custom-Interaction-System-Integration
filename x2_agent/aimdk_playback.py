@@ -101,7 +101,6 @@ class AimdkPcmPlayer:
         return request
 
     async def begin(self):
-        started = time.monotonic()
         await self._lock.acquire()
         try:
             if self._has_focus:
@@ -114,8 +113,6 @@ class AimdkPcmPlayer:
                 raise AudioFocusError("机器人未授予音频焦点：status=%s focus_gain=%s" %
                                       (status, gain))
             self._has_focus = True
-            self._focus_granted_at = time.monotonic()
-            self._focus_wait_ms = (self._focus_granted_at - started) * 1000
             self._token = uuid.uuid4().hex
             self._next_publish_time = time.monotonic()
             self._published_bytes = 0
@@ -162,10 +159,6 @@ class AimdkPcmPlayer:
                 self._max_publish_lag_ms = max(self._max_publish_lag_ms,
                                                (now - self._next_publish_time) * 1000)
             self.publisher.publish(msg)
-            if not self._published_bytes:
-                logger.info("AimDK首帧已发布 focus_wait_ms=%.0f focus_to_publish_ms=%.0f；不代表扬声器已实际发声",
-                            self._focus_wait_ms,
-                            (time.monotonic() - self._focus_granted_at) * 1000)
             self._published_bytes += len(chunk)
             self._published_packets += 1
             self._next_publish_time = max(time.monotonic(), self._next_publish_time) + len(chunk) / PCM_BYTES_PER_SECOND

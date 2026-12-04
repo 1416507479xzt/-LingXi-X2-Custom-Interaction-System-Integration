@@ -516,12 +516,11 @@ async def generate_dialogue(llm, utterance, context, model, api_key, *, timeout=
                     if greeting else {"utterance": utterance, **context,
                                       "question_history": question_history(context.get("verbatim_turns", []), utterance),
                                       "care_reference": CARE_REFERENCE})
+    payload = json.dumps(payload_data, ensure_ascii=False)
     if not greeting and "life_assistance" in payload_data:
         payload_data["life_assistance"] = dosage_context(payload_data["life_assistance"], utterance,
                                                         context.get("verbatim_turns", []))
-    # Remove formatting whitespace only; preserve every field and string value.
-    # Do not shorten references, user speech or safety context to reduce latency.
-    payload = json.dumps(payload_data, ensure_ascii=False, separators=(",", ":"))
+        payload = json.dumps(payload_data, ensure_ascii=False)
 
     async def collect(repair_reason=None, quality_review=None):
         nonlocal safety_clarification_needed
@@ -647,7 +646,7 @@ async def generate_dialogue(llm, utterance, context, model, api_key, *, timeout=
                                               for t in context.get("verbatim_turns", [])]}
             review_data.pop("life_assistance", None)
             review_data.pop("health_quotes", None)
-            message_payload = json.dumps(review_data, ensure_ascii=False, separators=(",", ":"))
+            message_payload = json.dumps(review_data, ensure_ascii=False)
         else:
             message_payload = payload
         if not greeting:

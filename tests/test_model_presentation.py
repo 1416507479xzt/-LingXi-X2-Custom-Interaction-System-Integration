@@ -21,30 +21,6 @@ def answer(**overrides):
 
 
 class ContractTests(unittest.IsolatedAsyncioTestCase):
-    async def test_compact_input_preserves_context_and_validated_complete_reply(self):
-        from x2_agent.care_reference import CARE_REFERENCE
-        from x2_agent.model_dialogue import question_history
-        dialogue = ModelDialogue()
-        dialogue.begin()
-        context = {**dialogue.context(), "capabilities": capabilities(),
-                   "preserved_reference": {"text": '中文  内部空格\n原文 "引号"',
-                                           "values": [None, False, 0]}}
-        utterance = "今天感觉不错"
-        draft = answer(reply="今天状态不错真好，您最近休息和胃口怎么样？")
-        calls = []
-        async def stream(prompt, messages, *args, **kwargs):
-            calls.append(messages)
-            yield "text", json.dumps(draft, ensure_ascii=False)
-        result = await generate_dialogue(NS(stream=stream), utterance, context, "m", "k")
-        self.assertEqual(result["reply"], draft["reply"])
-        self.assertEqual(len(calls), 1)
-        expected = {"utterance": utterance, **context,
-                    "question_history": question_history(context.get("verbatim_turns", []), utterance),
-                    "care_reference": CARE_REFERENCE}
-        actual = calls[0][0]["content"]
-        self.assertEqual(json.loads(actual), expected)
-        self.assertLess(len(actual), len(json.dumps(expected, ensure_ascii=False)))
-
     def setUp(self):
         self.dialogue = ModelDialogue()
         self.dialogue.begin()
