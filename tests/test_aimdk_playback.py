@@ -22,6 +22,18 @@ class Message:
 
 
 class PlaybackTests(unittest.IsolatedAsyncioTestCase):
+    async def test_first_publish_timing_logged_once_and_only_after_focus(self):
+        player, published, _ = self.make_player()
+        with self.assertLogs("x2_agent.aimdk_playback", level="INFO") as logs:
+            await player.begin()
+            await player.write(b"\0\0" * 8)
+            await player.write(b"\0\0" * 8)
+            await player.end()
+        self.assertEqual(len(published), 2)
+        timing = [line for line in logs.output if "AimDK首帧已发布" in line]
+        self.assertEqual(len(timing), 1)
+        self.assertIn("focus_wait_ms=", timing[0])
+
     async def test_focus_client_waits_for_dds_discovery(self):
         player = AimdkPcmPlayer.__new__(AimdkPcmPlayer)
         player.node = object()
