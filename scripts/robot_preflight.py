@@ -22,7 +22,7 @@ def main():
     try:
         from x2_agent.aimdk_runtime import profile_from_version, verify_audio_interfaces
         profile = profile_from_version(version)
-        print("Known audio profile=%s, built-in mic stream_id=%s" %
+        print("Selected audio profile=%s, built-in mic stream_id=%s" %
               (profile.version, profile.built_in_mic_stream_id))
     except ValueError as exc:
         problems.append(str(exc))
@@ -51,7 +51,7 @@ def main():
     if problems:
         print("不兼容：" + "; ".join(problems))
         return 1
-    print("依赖和版本预检通过；没有测试 ROS 音频、网络服务或机器人动作。")
+    print("依赖和音频接口预检通过；手动配置不证明 SDK 版本兼容；没有测试收音、网络服务或机器人动作。")
     return 0
 
 

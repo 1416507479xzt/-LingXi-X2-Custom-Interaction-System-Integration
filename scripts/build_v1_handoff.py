@@ -29,7 +29,7 @@ def build(output, wheelhouse):
         'scripts/open_dining_dashboard.ps1': ROOT / 'scripts/open_dining_dashboard.ps1',
         'scripts/robot_project.py': ROOT / 'scripts/robot_project.py',
         '.env.example': ROOT / '.env.example',
-        'START-HERE.md': ROOT / 'docs/zh-CN/v1-offline-handoff.md',
+        'START-HERE.md': ROOT / 'README.md',
     }
     for name, source in copies.items():
         destination = output / name

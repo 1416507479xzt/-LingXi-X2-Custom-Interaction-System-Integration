@@ -979,7 +979,7 @@ class DoubaoAgent:
             profile = detect_profile()
             stream_id = (profile.built_in_mic_stream_id if a.mic_stream_id == "auto"
                          else a.mic_stream_id)
-            logger.info("agent     AimDK %s 音频传输，麦流=%s；不自动切换原生交互模式",
+            logger.info("agent     AimDK音频配置=%s，麦流=%s；不自动切换原生交互模式",
                         profile.version, stream_id)
             logger.info("agent     真机ASR上传方式=%s",
                         "BEGIN起实时上传" if a.aimdk_streaming_asr else "整段录完后上传")

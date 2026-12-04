@@ -1,8 +1,10 @@
-"""Known AimDK audio profiles; reject unverified SDK versions safely."""
+"""AimDK audio profiles, with an explicit operator-selected field override."""
 
 from dataclasses import dataclass
 from pathlib import Path
+import os
 import re
+import warnings
 
 
 VERSION_FILE = Path("/home/agi/aimdk/version")
@@ -21,6 +23,15 @@ PROFILES = {
 
 
 def profile_from_version(version_text):
+    override = os.environ.get("X2_AUDIO_PROFILE_OVERRIDE", "").strip()
+    if override:
+        if override not in PROFILES:
+            raise ValueError("X2_AUDIO_PROFILE_OVERRIDE 必须为 1.0.0 或 1.1.0")
+        warnings.warn(
+            "现场手动指定音频配置 %s；已跳过 SDK 版本匹配，未证明现场兼容" % override,
+            RuntimeWarning,
+        )
+        return PROFILES[override]
     match = re.search(r"\baimdk\s+v(\d+\.\d+\.\d+)\b", version_text, re.I)
     if not match:
         raise ValueError("无法从机载 version 文件识别 AimDK 版本")
@@ -34,8 +45,17 @@ def detect_profile(version_file=VERSION_FILE):
     try:
         text = Path(version_file).read_text(encoding="utf-8")
     except OSError as exc:
+        if os.environ.get("X2_AUDIO_PROFILE_OVERRIDE", "").strip():
+            return profile_from_version("")
         raise ValueError("找不到机载 AimDK version 文件") from exc
     return profile_from_version(text)
+
+
+def initialize_audio_ros(ros):
+    """Let asyncio own Ctrl+C so ROS stays usable while focus is released."""
+    if not ros.ok():
+        from rclpy.signals import SignalHandlerOptions
+        ros.init(signal_handler_options=SignalHandlerOptions.NO)
 
 
 def verify_audio_interfaces(processed_audio_type, playback_type,

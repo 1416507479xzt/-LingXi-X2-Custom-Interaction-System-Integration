@@ -15,7 +15,7 @@ import uuid
 
 from .aimdk_audio import VadAssembler
 from .aimdk_playback import AimdkPcmPlayer
-from .aimdk_runtime import verify_audio_interfaces
+from .aimdk_runtime import verify_audio_interfaces, initialize_audio_ros
 from .gateway import T
 from .aimdk_streaming import StreamingVadInput
 
@@ -36,8 +36,7 @@ class AimdkLocalTransport:
         verify_audio_interfaces(ProcessedAudioOutput, AudioPlayback,
                                 RequestAudioFocus, AbandonAudioFocus)
         self.ros = rclpy
-        if not rclpy.ok():
-            rclpy.init()
+        initialize_audio_ros(rclpy)
         self.node = rclpy.create_node("eldercare_vad_input")
         self.player = AimdkPcmPlayer()
         self.collector = VadAssembler(stream_id=stream_id)
