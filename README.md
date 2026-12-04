@@ -16,6 +16,7 @@
 - [首次部署与更新离线包](#首次部署与更新离线包)（含[日常启动与反馈网页](#每次启动自研交互与查看食堂反馈)）
 - [使用当前电脑部署到另一台X2旗舰版V1.0.0](#使用当前电脑部署到另一台x2旗舰版v100)
 - [恢复原生交互](#恢复原生交互)
+- [清理自研项目并重新部署](#清理自研项目并重新部署)
 - [常见问题](#常见问题)
 - [演示视频](#演示视频)
 - [容器镜像交付](#容器镜像交付)
@@ -563,6 +564,84 @@ exit
 ```
 
 返回PC2后，不运行自研Agent，说原生唤醒词并问“现在几点”，实际听到原生回答才算恢复。停止脚本、清理变量或退出SSH都不会自动恢复normal。出现报错先停在该步骤排查，不将服务请求返回等同于模式生效。
+
+## 清理自研项目并重新部署
+
+用于删除本项目后，从头重测部署流程。本节为**不备份、直接删除**方案：项目内的代码、离线依赖、私有 `.env`、日志和食堂反馈记录会一起删除。需要保留的数据应先自行备份；本节命令不创建备份。
+
+删除目标固定为 `/home/agi/eldercare-x2`。电脑上的源码、交付包及已有备份保留；机器人原生系统、`/home/agi/aimdk`、`/agibot`、`/opt/ros` 和运控目录均不作为删除目标。不使用sudo，不修改原生服务。其他部署目录或旧备份不能通过扩大通配符直接删除，须另行核对来源与准确路径。
+
+### 清理前停止进程并连接PC2
+
+在自研Agent、反馈网页服务和诊断脚本各自的终端按Ctrl+C停止。不要停止原生Agent或运控服务。
+
+已经登录PC2时跳过下面的连接命令。尚未连接时，在电脑Windows PowerShell整体执行，按提示输入机器人当前Wi-Fi IP：
+
+```powershell
+& {
+    $RobotIp = (Read-Host '输入机器人当前 Wi-Fi IP').Trim()
+    if ([string]::IsNullOrWhiteSpace($RobotIp)) { throw '机器人 IP 不能为空' }
+    ssh -o ServerAliveInterval=15 -o ServerAliveCountMax=3 "agi@$RobotIp"
+}
+```
+
+核对登录横幅为PC2（已测设备SoC1）；后面的Linux命令在机器人SSH窗口执行，不在 `PS C:\...>` 窗口执行，也不在PC3执行。
+
+### 只读盘点项目目录
+
+```bash
+cd /home/agi
+pgrep -af 'run_robot_agent.py|feedback_dashboard.py|aimdk_.*probe.py|aimdk_asr_diagnostic.py'
+find /home/agi -mindepth 1 -maxdepth 1 \( -iname '*eldercare*' -o -iname '*x2*' -o -name logs \) -printf '%y %p\n'
+```
+
+确认没有相关运行进程，并核对 `/home/agi/eldercare-x2` 是本项目目录后继续。find只用于列出候选路径，名称匹配不能单独证明属于本项目。发现其他目录时先核对，不自动删除；若项目目录本来不存在，可跳过删除。
+
+### 直接删除已核对的项目目录
+
+在PC2 SSH终端整体执行下面一段。程序会再次检查路径、符号链接和运行进程，检查不通过则停止，不执行删除。
+
+```bash
+cd /home/agi
+python3 - <<'PY'
+from pathlib import Path
+import shutil
+import subprocess
+
+target = Path('/home/agi/eldercare-x2')
+
+if target.is_symlink() or not target.is_dir():
+    raise SystemExit('目录检查失败，未删除')
+
+if target.resolve().parent != Path('/home/agi').resolve():
+    raise SystemExit('路径检查失败，未删除')
+
+check = subprocess.run(
+    ['pgrep', '-af',
+     'run_robot_agent.py|feedback_dashboard.py|aimdk_.*probe.py|aimdk_asr_diagnostic.py'],
+    capture_output=True, text=True
+)
+if check.returncode != 1:
+    print(check.stdout)
+    raise SystemExit('存在相关进程或查询异常，未删除')
+
+shutil.rmtree(target)
+print('已删除：', target)
+print('目录是否仍存在：', target.exists())
+PY
+```
+
+### 清理后核对与重新部署
+
+删除结束后，再单独执行只读核对：
+
+```bash
+find /home/agi -mindepth 1 -maxdepth 1 \( -iname '*eldercare*' -o -iname '*x2*' -o -name logs \) -printf '%y %p\n'
+```
+
+删除输出中目录存在状态应为False。后续查询无匹配输出，只表示上述用户目录候选项不存在，不代表整机恢复出厂。2026-12-04用户已执行本节删除命令，确认项目路径不存在，且后续查询无匹配输出。
+
+删除项目不会重置交互模式；需要原生问答时，先按[恢复原生交互](#恢复原生交互)设置normal并实际验证。随后从[首次部署与更新离线包](#首次部署与更新离线包)或[当前电脑部署完整流程](#使用当前电脑部署到另一台x2旗舰版v100)重新开始，保留本次使用的提交号及测试结果。
 
 ## 常见问题
 
