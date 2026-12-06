@@ -16,7 +16,7 @@
 - [演示视频](#演示视频)
 - [容器镜像交付](#容器镜像交付)
 
-源码主线main；版本变更见[CHANGELOG](CHANGELOG.md)。历史v0.3.0标签和旧18f4a23交付包不包含后续表情动作及现场连接适配。Git更新后必须重新构建交付包；现存ZIP和镜像不会自动更新。
+当前版本 **v0.5.0**；比赛前快照保存为 **v0.4.0**。[两个版本对比](https://github.com/1416507479xzt/-LingXi-X2-Custom-Interaction-System-Integration/compare/v0.4.0...v0.5.0)、[版本管理与回退](docs/zh-CN/version-management.md)。源码主线main；版本变更见[CHANGELOG](CHANGELOG.md)。历史v0.3.0标签和旧18f4a23交付包不包含后续表情动作及现场连接适配。Git更新后必须重新构建交付包；现存ZIP和镜像不会自动更新。
 
 ## 当前使用的模型与语音服务
 
