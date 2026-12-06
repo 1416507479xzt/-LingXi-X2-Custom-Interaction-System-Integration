@@ -16,6 +16,10 @@ services:
       # Deliberate per-session confirmation, not persisted in the image.
       X2_ONLY_VOICE_CONFIRMED: "${X2_ONLY_VOICE_CONFIRMED:-0}"
       ROS_DOMAIN_ID: "${ROS_DOMAIN_ID:-0}"
+      DOUBAO_SPEECH_TLS: "${DOUBAO_SPEECH_TLS:-1.2}"
+      DOUBAO_SPEECH_CONNECT_RETRIES: "${DOUBAO_SPEECH_CONNECT_RETRIES:-2}"
+      X2_AUDIO_INPUT_TOPIC: "${X2_AUDIO_INPUT_TOPIC:-}"
+      X2_AUDIO_WAIT_SECONDS: "${X2_AUDIO_WAIT_SECONDS:-30}"
     volumes:
       - type: bind
         source: ${X2_SDK_DIR:-/home/agi/aimdk}

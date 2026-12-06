@@ -1,26 +1,22 @@
 # LingXi X2 Custom Interaction System Integration
 
-灵犀 X2 自研交互系统接入。
+灵犀X2自研交互系统：语音唤醒、连续对话、屏幕表情、预设动作，以及经用户确认后保存、网页查看的食堂反馈。
 
-将仿真中的长者陪护交互迁移到灵犀 X2 真机：AimDK 接入麦克风、扬声器、屏幕表情和预设动作；豆包语音负责 ASR/TTS，`doubao-seed-2-0-mini-260428` 负责回答、上下文及表情/动作选择。食堂意见经用户确认后保存，可在电脑网页查看。
-
-**现在从哪里开始：**已部署的机器人从[日常启动](#每次启动自研交互与查看食堂反馈)开始；新电脑或首次部署先完成[首次部署](#首次部署与更新离线包)。当前电脑接入另一台新机器人，使用[新机器人完整复现步骤](#现场部署)；只想恢复机器人自带问答，直接看[恢复原生交互](#恢复原生交互)。
-
-源码主线为 `main`，本次更新包含赛场音频配置覆盖，请从当前提交重建交付包，旧 `18f4a23` ZIP不包含此选项；[v0.3.0第三版标签](docs/zh-CN/releases/v0.3.0.md)保留此前纯语音基线，当前语音、表情、动作联动包含后续main提交，不能用第三版标签代替当前完整效果。版本变化见[CHANGELOG](CHANGELOG.md)和[版本管理](docs/zh-CN/version-management.md)。
+**当前主线以2026-12-05/06赛场问题为依据更新。** 默认使用TLS 1.2、按实际VAD发现麦流、自动加载可用ROS环境，不再按SDK版本号拒绝启动。未知接口仍须适配，不能据此宣称所有历史及未来SDK均已验证。
 
 ## 导航
 
 - [当前使用的模型与语音服务](#当前使用的模型与语音服务)
 - [当前验证状态](#当前验证状态)
-- [执行窗口与设备](#执行窗口与设备)
-- [首次部署与更新离线包](#首次部署与更新离线包)（含[日常启动与反馈网页](#每次启动自研交互与查看食堂反馈)）
-- [使用当前电脑部署到另一台X2（比赛现场配置）](#现场部署)
+- [首次部署与更新离线包](#首次部署与更新离线包)（包含日常启动和食堂网页）
+- [使用当前电脑部署到另一台X2](#现场部署)
 - [恢复原生交互](#恢复原生交互)
 - [清理自研项目并重新部署](#清理自研项目并重新部署)
 - [常见问题](#常见问题)
 - [演示视频](#演示视频)
 - [容器镜像交付](#容器镜像交付)
-- [代码与开发文档](#代码与开发文档)
+
+源码主线main；版本变更见[CHANGELOG](CHANGELOG.md)。历史v0.3.0标签和旧18f4a23交付包不包含后续表情动作及现场连接适配。Git更新后必须重新构建交付包；现存ZIP和镜像不会自动更新。
 
 ## 当前使用的模型与语音服务
 
@@ -40,320 +36,82 @@ TTS默认音色ID为 `zh_female_vv_uranus_bigtts`；它是音色标识，与对�
 
 ## 当前验证状态
 
-2026-12-05，已在比赛现场另一台 X2 Ultra 上部署，用户确认“现在功能全部正常”。当前部署以本轮现场配置为主；此前自有机器人的 V1.0.0 记录保留为历史依据。[现场接入原因与验收记录](docs/zh-CN/2026-12-05-onsite-integration.md)。
-
-| 项目 | 本轮确认范围 |
+| 范围 | 实际结论 |
 |---|---|
-| 现场环境 | X2 Ultra；登录横幅 Agi `v1.1.5`；Linux aarch64、Python 3.10.12、ROS 2 Humble |
-| SDK 实际标记 | `/home/agi/aimdk/version` 为 `aimdk v0.0.0-g14fe2e8`；没有 `install/local_setup.bash`；ROS 和消息包已预加载 |
-| 音频配置 | 手动指定 `X2_AUDIO_PROFILE_OVERRIDE=1.0.0`，实际收音 `stream_id=1`；不是把现场 SDK 认定为 V1.0.0 |
-| 原生 Agent | PC3（SoC2）运行，提供 `/agent/process_audio_output`；设置 `only_voice` 后仍须保持原生进程运行 |
-| 语音、表情、动作与食堂反馈 | 用户确认本轮功能全部正常；动作开关 `--enable-robot-motion` 必须启用 |
-| 对话策略 | 继续使用 Mini 和原有完整回答策略，未重新引入已撤回的延迟实验 |
+| 实验室 | X2 Ultra、AimDK v1.0.0、Python3.10，语音、表情、动作、反馈闭环已确认 |
+| 12月5日赛场 | Agi v1.1.5、SDK文件标记v0.0.0-g14fe2e8；原install环境脚本不存在但ROS消息已预加载；用户确认更新包按步骤复现全部功能 |
+| 12月6日赛场 | VAD收音正常；ASR握手EOF及BAD_RECORD_MAC；临时固定TLS1.2启动后用户确认成功，证书校验未关闭 |
+| 当前新实现 | 已将TLS方案正式集成，增加实际麦流发现、环境加载、接口适配、统一启动与原生Agent管理；本次新组合尚未完成新的整包真机验收 |
+| 未扩展的结论 | 未逐项验证全部29动作、所有SDK、长期运行或容器真机运行；不承诺固定响应时延 |
 
-本轮不是对全部29项动作逐项验收，也不代表所有SDK/固件均兼容。SDK版本匹配覆盖是人工显式选项，默认仍拒绝未知版本；消息字段检查、音频焦点和稳定站立约束保留。Ctrl+C期间焦点释放曾报错，本次加入退出信号处理修正；此项只有本地回归，尚未现场重测。长期稳定性、完整延迟统计和容器真机运行仍未验收。
+[12月5日记录](docs/zh-CN/2026-12-05-onsite-integration.md)、[本次优化与兼容边界](docs/zh-CN/cross-version-integration.md)。业务对话继续使用Mini和原有完整回答策略，不重新引入已撤回的延迟实验。
 
 ## 执行窗口与设备
 
-| 位置 | 用来做什么 | 如何识别 |
+| 位置 | 识别方式 | 操作 |
 |---|---|---|
-| 电脑Windows PowerShell | Git、构建/上传离线包、SSH连接、打开反馈网页 | 提示符以 `PS C:\...>` 开头 |
-| 机器人PC2 SSH | 加载AimDK、切换模式、预检、运行自研Agent | 手头机器登录横幅显示SoC1；项目在 `/home/agi/eldercare-x2/eldercare_x2` |
-| PC3机内SSH | 重启原生交互agent | 从PC2再SSH进入；手头机器横幅显示SoC2 |
+| 电脑PowerShell | 提示符PS C:\...> | 构建、上传、SSH、打开反馈网页 |
+| PC2 | 已测机器登录横幅SoC1 | 运行自研程序，项目目录/home/agi/eldercare-x2/eldercare_x2 |
+| PC3 | 从PC2再SSH，已测横幅SoC2 | 管理提供收音的原生Agent |
 
-**二开程序在PC2运行，不进入PC1开发，也不修改或重启PC1运控。** PC2与PC3都可能显示 `agi@agi`，只看提示符无法区分。SSH的 `exit` 每次只返回上一层。
-
-PC2的Wi-Fi IP会随网络变化，每次从机器人信息页确认。PC3使用固定机内地址 `10.0.1.42`，不随PC2的Wi-Fi IP变化；从PC2连接PC3时直接使用下面的固定命令。
+PC2 Wi-Fi IP每次从机器人信息页查看；PC3固定机内地址10.0.1.42。两者可能同为agi@agi提示符，不能据此区分。退出一层SSH只返回上一层。程序不进入PC1开发、不改原生SDK/系统/运控，不安装或解除禁用的容器服务。
 
 ## 首次部署与更新离线包
 
-**当前比赛现场采用ZIP部署，不需要安装或启用Docker：**使用[固定ZIP交付与逐项验收](docs/zh-CN/v1-offline-handoff.md)。开发电脑执行 `python scripts/build_v1_handoff.py`，将生成的 `dist/x2_v1_handoff/` 整个文件夹交给新电脑；里面已有机器人程序/离线依赖、网页工具和与本README一致的START-HERE说明；Key单独准备，调用机器人已有ROS/SDK，不覆盖原生SDK。
+以下为PC2允许直接运行二开程序时的ZIP流程。官方要求v1.2.0起在PC2使用容器；这类机器使用[容器交付](#容器镜像交付)，不能靠去掉版本检查绕过部署要求。[官方开发模式](https://x2-aimdk.agibot.com/zh-cn/latest/quick_start/prerequisites.html)。
 
-新电脑或首次部署时完成本节；同一版本日常使用无需重新打包、上传或解压。
+### A. 电脑PowerShell：准备源码与交付包
 
-### A. 电脑PowerShell：取得当前源码并构建
-
-安装Git及Python 3.10或更新版本，在PowerShell执行：
+新电脑需要Git和Python才能构建；只接收现成交付目录时不需要安装这些工具。首次取得源码：
 
 ```powershell
 git clone --depth 1 --filter=blob:none --sparse https://github.com/1416507479xzt/-LingXi-X2-Custom-Interaction-System-Integration.git
+```
+
+再执行：
+
+```powershell
 Set-Location .\-LingXi-X2-Custom-Interaction-System-Integration
 git sparse-checkout set x2_agent scripts data tests docker .github docs/zh-CN docs/en docs/fr
 python scripts/build_v1_handoff.py --download-wheels
-python -m zipfile -t .\dist\x2_v1_handoff\eldercare_x2_aarch64_py310.zip
 ```
 
-轻量克隆保留部署所需源码与文档，不下载演示视频和完整历史；需要视频时另行执行 `git sparse-checkout add docs/media`。构建会生成完整交付目录 `dist/x2_v1_handoff/`，其中包含ZIP、网页工具及校验清单。只复现、不开发的新电脑可直接接收该目录，跳过Git、Python与pip构建。
-
-现有仓库在确认本地修改已保存后更新main，再构建即可。构建在电脑上下载锁定的Linux aarch64/Python3.10依赖，机器人无需pip安装；运行云端ASR/LLM/TTS仍需要网络。容器是候选方案，当前实机流程使用ZIP，见[容器说明](docs/zh-CN/docker-reproduction.md)。
-
-### B. 电脑PowerShell：上传并连接PC2
-
-在电脑仓库根目录执行，每行执行完再进行下一行：
+现有电脑保留私有配置并确认本地修改已保存，再更新main、重建：
 
 ```powershell
-$RobotIp = (Read-Host '输入机器人当前 Wi-Fi IP').Trim()
-if ([string]::IsNullOrWhiteSpace($RobotIp)) { throw '机器人 IP 不能为空' }
-ssh "agi@${RobotIp}" 'mkdir -p /home/agi/eldercare-x2'
-scp -O .\dist\x2_v1_handoff\eldercare_x2_aarch64_py310.zip "agi@${RobotIp}:/home/agi/eldercare-x2/"
-ssh -o ServerAliveInterval=15 -o ServerAliveCountMax=3 "agi@${RobotIp}"
+git pull --ff-only
+python scripts/build_v1_handoff.py
 ```
 
-输入SSH密码时不显示字符是正常的。`scp`完成后仍是Windows窗口；`ssh`登录成功后才进入机器人。
+默认交付目录dist/x2_v1_handoff包含Linux aarch64/Python3.10 ZIP、统一启动工具、反馈网页工具、START-HERE.md、源码提交号及SHA256SUMS；机器人不需要pip下载依赖。START-HERE与本README同步。首次缺wheel时加--download-wheels。其他Python/CPU目标见[依赖构建](docs/zh-CN/cross-version-integration.md#依赖与容器)，不能将cp310包强行用于其他ABI。新版本仍需目标真机验收。
 
-### C. 机器人PC2 SSH：停止旧Agent、解压与预检
+### B. 电脑PowerShell：准备Key
 
-如果旧Agent在另一个SSH窗口运行，先在那里按 `Ctrl+C`，不要在它运行时覆盖源码。然后执行：
+仅首次在仓库根目录复制.env.example为.env，填写DOUBAO_SPEECH_API_KEY和ARK_API_KEY。已有.env不要覆盖。Key、真实反馈、日志和录音不入Git、不进交付ZIP。云端服务仍需联网，TLS1.2和证书校验默认开启。
 
-```bash
-cd /home/agi/eldercare-x2
-python3 -m zipfile -e eldercare_x2_aarch64_py310.zip .
-cd eldercare_x2
-if [ -f /home/agi/aimdk/install/local_setup.bash ]; then
-    source /home/agi/aimdk/install/local_setup.bash
-fi
-export X2_AUDIO_PROFILE_OVERRIDE=1.0.0
-python3 scripts/robot_preflight.py
-```
+### C. 电脑PowerShell：上传并登录PC2
 
-预检通过表示Python依赖和音频字段符合预期，不表示实际收音、播音或动作完成。现场显式选择音频配置后不再因SDK标记0.0.0而阻止启动；接口缺字段仍停止，不修改原生SDK。环境脚本不存在不等于消息包不可用；若无法导入rclpy/aimdk_msgs，需使用设备方提供的环境入口，不能靠版本覆盖解决。
-
-### D. 首次配置两把Key（只做一次）
-
-在电脑仓库根目录复制 `.env.example` 为 `.env`，填写自己的 `DOUBAO_SPEECH_API_KEY` 和 `ARK_API_KEY`。两把Key用途不同；已有 `.env` 时不要重新复制模板覆盖它。电脑PowerShell上传：
+每次只复制一个代码框，执行完再继续。先整体运行：
 
 ```powershell
-scp -O .\.env "agi@${RobotIp}:/home/agi/eldercare-x2/eldercare_x2/.env"
+& {
+    $RobotIp = (Read-Host '输入机器人当前 PC2 Wi-Fi IP').Trim()
+    if ([string]::IsNullOrWhiteSpace($RobotIp)) { throw '机器人 IP 不能为空' }
+    ssh "agi@${RobotIp}" 'mkdir -p /home/agi/eldercare-x2'
+    if ($LASTEXITCODE -ne 0) { throw '创建项目目录失败' }
+    scp -O .\dist\x2_v1_handoff\eldercare_x2_aarch64_py310.zip "agi@${RobotIp}:/home/agi/eldercare-x2/"
+    if ($LASTEXITCODE -ne 0) { throw '程序上传失败' }
+    scp -O .\.env "agi@${RobotIp}:/home/agi/eldercare-x2/.env"
+    if ($LASTEXITCODE -ne 0) { throw '配置上传失败' }
+    ssh -o ServerAliveInterval=15 -o ServerAliveCountMax=3 "agi@${RobotIp}"
+}
 ```
 
-机器人PC2 SSH设置文件权限：
+逐次自行输入SSH密码。登录横幅应为PC2/SoC1。若回到PS提示符，应重新SSH，不能在那里继续输入Linux命令。只有已核对属于本项目的目录才可用于更新，不覆盖其他人的目录。
 
-```bash
-chmod 600 /home/agi/eldercare-x2/eldercare_x2/.env
-```
+### D. 机器人PC2：解压
 
-Key由Agent自动读取，后续不用反复粘贴。现有环境变量优先于文件；不要把 `X2_ONLY_VOICE_CONFIRMED` 写进 `.env`。配置、Key、录音及真实反馈不提交Git或放进离线包。更多逐层探针见[完整部署指南](docs/zh-CN/reproduce-on-x2.md)。
-
-### 每次启动自研交互与查看食堂反馈
-
-按以下顺序连接机器人、切换模式、启动自研交互并查看反馈表。动态地址与日志编号由运行时生成。
-
-#### 1. 电脑PowerShell：SSH登录PC2
-
-```powershell
-$RobotIp = (Read-Host '输入机器人当前 Wi-Fi IP').Trim()
-if ([string]::IsNullOrWhiteSpace($RobotIp)) { throw '机器人 IP 不能为空' }
-ssh -o ServerAliveInterval=15 -o ServerAliveCountMax=3 "agi@${RobotIp}"
-```
-
-已经在PC2 SSH窗口时跳过。若掉线回到 `PS C:\...>`，先重新连接，不继续输入Linux命令。
-
-<a id="原生交互模块切换重启与恢复"></a>
-
-#### 2. PC2 SSH：切换only_voice
-
-先停止旧自研Agent和诊断脚本。若本次已经完成模式设置、原生agent重启和实际行为确认，可直接跳到第5步。新开机或状态不确定时重新核对。
-
-```bash
-if [ -f /home/agi/aimdk/install/local_setup.bash ]; then
-    source /home/agi/aimdk/install/local_setup.bash
-fi
-ros2 service call /aimdk_5Fmsgs/srv/SetAgentPropertiesRequest aimdk_msgs/srv/SetAgentPropertiesRequest "{contents: {properties: [{key: {value: 2}, value: 'only_voice'}]}}"
-```
-
-等服务返回 `response` 再继续。手头机器可返回 `code=0/status.value=0 (UNKNOWN)`，不能单凭此响应宣称切换成功。`only_voice`用于保留自研接入需要的原生语音链路，暂停原生大模型问答；不是把整个原生agent永远关掉。
-
-#### 3. PC2进入PC3，逐条重启原生agent
-
-从PC2连接固定地址的PC3：
-
-```bash
-ssh agi@10.0.1.42
-```
-
-输入密码并核对SoC2横幅后，在PC3执行：
-
-先记录当前Agent的PID及启动时间：
-
-```bash
-ps -eo pid,ppid,lstart,etime,comm | awk 'NR==1 || $NF=="Agent"'
-```
-
-只执行一次停止命令：
-
-```bash
-aima em stop-app agent
-```
-
-停止返回成功后，等待5秒再做只读核对：
-
-```bash
-sleep 5
-ps -eo pid,ppid,lstart,etime,comm | awk 'NR==1 || $NF=="Agent"'
-timeout 10s aima em get-app agent
-printf '查询退出码：%s\n' "$?"
-```
-
-- 若已出现新PID或新的启动时间，且管理查询正常，不再执行启动命令；返回PC2验证模式、收音及实际语音。
-- 仅当Agent进程未出现、管理查询正常且未报告正在启停时，才执行下面的启动命令一次。
-- 若旧进程仍在、管理查询超时或报错，先停在本步骤保留输出，不重复启停或杀进程。
-
-```bash
-aima em start-app agent
-```
-
-启动返回后必须再执行：
-
-```bash
-sleep 5
-ps -eo pid,ppid,lstart,etime,comm | awk 'NR==1 || $NF=="Agent"'
-```
-
-必须有Agent进程行才继续；若只有表头，原生Agent未保持运行，不要启动自研程序。`get-app`只显示配置时不能代替进程确认。
-
-如果启动返回 `already running`，不要再次启动；核对报错PID的启动时间和管理状态，再验证实际功能。独立500错误不能一概当作重复启动。上述检查也不能保证不存在并发启动，最终以进程状态和现场功能为准。
-
-确认已出现新Agent且管理查询正常后，返回PC2：
-
-```bash
-exit
-```
-
-返回PC2。不要把两条aima命令当成PC2命令；不要用 `stop-all` 或修改运控模块。
-
-若启动返回 `500 Server Error` 或 `Process "agent" already running`，先保留输出，通过 `aima em get-app agent` 只读核查PC3应用状态，结合现场行为判断；不将报错视为启动成功，不盲目重复重启或杀进程。
-
-#### 4. PC2：确认实际模式与音频来源
-
-原生Agent必须运行：only_voice暂停的是原生大模型问答，不是收音进程。回到PC2后执行：
-
-```bash
-ros2 topic info /agent/process_audio_output -v
-timeout 20s ros2 topic echo /agent/process_audio_output --field stream_id --qos-reliability best_effort --qos-durability volatile
-```
-
-第二条运行时说原生唤醒词和一句话。赛场实测输出为1；发布端为BEST_EFFORT、TRANSIENT_LOCAL，订阅使用BEST_EFFORT、VOLATILE。自研Agent尚未启动时订阅数0正常。话题不存在先到PC3检查Agent；有话题但没有数据再查模式/收音；输出是1时不要仅凭Agi v1.1.5而切换到麦流0。
-
-
-先不启动自研Agent，用原生唤醒词问“现在几点”，确认原生大模型不再回答，并结合原生agent启动结果和已验证的收音链路核对。仅仅没有声音不能证明模式成功。
-
-需要动作时由操作者通过原生控制方式让机器人稳定站立，并留出动作空间。程序不会自动从零力矩切换成站立。
-
-#### 5. PC2 SSH：启动自研语音、表情和动作
-
-```bash
-cd /home/agi/eldercare-x2/eldercare_x2
-if [ -f /home/agi/aimdk/install/local_setup.bash ]; then
-    source /home/agi/aimdk/install/local_setup.bash
-fi
-mkdir -p logs
-SESSION_ID=$(date +%Y%m%d_%H%M%S)
-export X2_AUDIO_PROFILE_OVERRIDE=1.0.0
-export DOUBAO_ASR_HOTWORDS='["灵犀"]'
-export X2_ONLY_VOICE_CONFIRMED=1
-python3 scripts/run_robot_agent.py --transport aimdk --enable-robot-audio --competition-mode --health-semantic model --llm-model doubao-seed-2-0-mini-260428 --presentation-backend aimdk --enable-robot-presentation --enable-robot-motion --vad-idle-seconds 1.5 --aimdk-streaming-asr --dining-feedback-records data/dining_feedback.jsonl --log-file "logs/autonomy_${SESSION_ID}.log" --metrics-file "logs/autonomy_${SESSION_ID}_metrics.json"
-```
-
-保持这个窗口运行，等预检通过并显示等待唤醒/会话就绪，再说“你好灵犀”，等它询问状态后回答。终端会显示ASR、模型回答、TTS及表现服务日志；声音和物理动作是否完成需现场观察。
-
-| 参数/命令 | 用途 |
-|---|---|
-| 条件加载 `local_setup.bash` | 脚本存在时加载；比赛现场没有该脚本，但已预加载ROS/消息包，因此跳过此行 |
-| `X2_AUDIO_PROFILE_OVERRIDE=1.0.0` | 按现场已确认的麦流1选择音频配置，只覆盖版本匹配，不修改SDK；不是SDK版本声明 |
-| `X2_ONLY_VOICE_CONFIRMED=1` | 人工确认标志；不会替你切模式 |
-| `--presentation-backend aimdk`与两个enable开关 | 启用真机表情及动作；模型从目录选一项或null |
-| `--vad-idle-seconds 1.5` | 收音停止但缺END时的有界片段收尾 |
-| `--aimdk-streaming-asr` | 收音期间开始连接和上传ASR |
-| `--dining-feedback-records` | 反馈保存位置，与下面网页入口一致 |
-| `mkdir -p logs`、`SESSION_ID`、两个日志参数 | 目录已存在时复用，每次运行生成独立日志与耗时文件 |
-
-日志落在机器人项目 `logs/` 内，不是录音文件。开发测试建议保留；若只需日常演示，可从启动命令删去 `--log-file`、`--metrics-file`及各自紧随的路径，终端仍显示信息，食堂保存不受影响。
-
-#### 6. 电脑另开PowerShell：打开食堂反馈表
-
-不要关闭运行Agent的SSH窗口，也不要在机器人终端输入Windows路径。电脑仓库根目录执行：
-
-```powershell
-.\open_dining_dashboard.cmd
-```
-
-使用现成交付包时，在电脑的 `x2_v1_handoff` 目录执行同一条命令。网页会自动查找机器人上的ZIP部署，兼容 `eldercare-x2` 和带提交号的目录；多套部署同时存在时，在新SSH窗口选择与本次Agent相同的目录，不会自动读取隔离备份。无需修改脚本中的路径。
-
-按提示输入当前Wi-Fi IP，并在新SSH窗口自行输入密码，连通后浏览器自动打开。默认从本地18765–18775中选择可用端口，例如 `http://127.0.0.1:18765/`；以脚本实际打印的地址为准，保留网页SSH连接窗口。
-
-**网页只负责查看，Agent负责保存。** 对机器人说食堂意见，等复述后明确确认，Agent才写入机器人上的 `data/dining_feedback.jsonl`。不开网页、关闭网页都不影响运行中的Agent保存；以后打开网页可查看历史记录。网页的 `new` 是记录状态，不代表已实际提交给食堂工作人员。
-
-#### 7. 测试与停止
-
-观察语音是否完整、表情是否可见、动作是否完整收回且站立稳定。可依次测试“今天感觉不错”“今天有什么注意事项”，以及挥手、间隔至少8秒后双手比心；再完成一条食堂反馈确认并核对网页。
-
-结束时在Agent窗口按 `Ctrl+C`，退出后执行：
-
-```bash
-unset X2_ONLY_VOICE_CONFIRMED DOUBAO_ASR_HOTWORDS X2_AUDIO_PROFILE_OVERRIDE
-```
-
-它只清理当前终端的临时标志，不删除 `.env`、日志和反馈，也不恢复原生问答。关闭反馈网页的SSH窗口只结束查看服务；恢复原生问答按下一节执行。
-
-<a id="现场部署"></a>
-
-## 使用当前电脑部署到另一台X2（比赛现场配置）
-
-适用于当前电脑已有本仓库、私有 `.env` 和完整交付包。以2026-12-05赛场X2 Ultra成功接入为依据，部署语音、连续对话、表情、动作及食堂反馈，不安装Docker、不修改原生SDK。现场Agi为v1.1.5，SDK文件标记0.0.0，实际音频流为1，因此显式选择1.0.0音频配置。其他机器不能仅按Agi版本推定麦流；有差异时读取实际stream_id。
-
-### 步骤1：准备新机器人和电脑窗口
-
-机器人开机，与电脑连接同一个Wi-Fi，记录新机器人当前PC2的Wi-Fi IP；先确认原生语音能正常回答。需要测试动作时，通过原生控制方式让机器人稳定站立，周围留出动作空间。PC3固定机内地址为 `10.0.1.42`，与PC2的Wi-Fi IP区分。
-
-电脑打开一个Windows PowerShell窗口。在文件资源管理器找到本仓库根目录、复制目录路径，运行以下命令并粘贴该路径（目录应包含 `README.md`、`scripts` 和 `dist`）：
-
-```powershell
-$ProjectDir = (Read-Host '输入电脑上的仓库根目录').Trim().Trim('"')
-Set-Location -LiteralPath $ProjectDir
-if (-not (Test-Path -LiteralPath '.\dist\x2_v1_handoff\eldercare_x2_aarch64_py310.zip')) { throw '未找到完整交付包，请先完成上一节构建' }
-if (-not (Test-Path -LiteralPath '.\.env')) { throw '未找到私有.env，请先完成上一节Key配置' }
-Get-Content .\dist\x2_v1_handoff\source-commit.txt
-```
-
-执行上面第一行后，PowerShell会暂停并显示“输入电脑上的仓库根目录：”。此时只粘贴电脑上项目文件夹的完整路径，然后按回车；不要再次粘贴整条命令，也不要输入 `cd` 或添加引号。这是电脑路径，不是机器人的 `/home/agi/...` 路径。
-
-当前开发电脑的填写示例（只复制下面一行）：
-
-```text
-C:\Users\LENOVO\Desktop\2026浙江省数智【具身智能应用实践赛道】文件\智慧养老\智慧养老_参赛源码
-```
-
-其他电脑或项目位置已改变时，填写实际存放 `README.md`、`scripts` 和 `dist` 的仓库根目录，不照抄示例。输入路径后，继续执行代码块中的 `Set-Location`、交付包检查、配置文件检查及版本查看命令。
-
-确认使用的是要复现的交付版本。已有交付包无需重新构建；如需把已更新的本地源码重新打包，在仓库根目录执行 `python scripts/build_v1_handoff.py`。私有Key、旧机器人日志和真实反馈不包含在交付ZIP中。
-
-### 步骤2：电脑PowerShell上传程序
-
-仍在同一个PowerShell窗口，逐行执行：
-
-```powershell
-$RobotIp = (Read-Host '输入新机器人当前 Wi-Fi IP').Trim()
-if ([string]::IsNullOrWhiteSpace($RobotIp)) { throw '机器人 IP 不能为空' }
-ssh "agi@${RobotIp}" 'mkdir -p /home/agi/eldercare-x2'
-scp -O .\dist\x2_v1_handoff\eldercare_x2_aarch64_py310.zip "agi@${RobotIp}:/home/agi/eldercare-x2/"
-```
-
-输入新机器人提供的SSH密码，输入时不显示字符是正常的。等上传显示100%且没有报错后继续；不要把下一条命令粘到上一条命令末尾。
-
-### 步骤3：电脑PowerShell上传配置并登录PC2
-
-仍在同一个电脑窗口，上传现有 `.env`，然后登录新机器人：
-
-```powershell
-scp -O .\.env "agi@${RobotIp}:/home/agi/eldercare-x2/.env"
-ssh -o ServerAliveInterval=15 -o ServerAliveCountMax=3 "agi@${RobotIp}"
-```
-
-进入机器人登录横幅后，核对当前是PC2（已测设备横幅为SoC1）。如果仍显示 `PS C:\...>`，不要运行后面的Linux命令；先完成SSH连接。若后续连接断开，也要先重新登录。
-
-### 步骤4：机器人PC2解压、配置与预检
-
-新机器人上的自研Agent若已在运行，先到其窗口按Ctrl+C停止，再执行：
+先停止旧自研Agent和网页服务，再执行：
 
 ```bash
 cd /home/agi/eldercare-x2
@@ -362,282 +120,114 @@ python3 -m zipfile -e eldercare_x2_aarch64_py310.zip .
 mv -n .env eldercare_x2/.env
 cd eldercare_x2
 chmod 600 .env
-if [ -f /home/agi/aimdk/install/local_setup.bash ]; then
-    source /home/agi/aimdk/install/local_setup.bash
-fi
-export X2_AUDIO_PROFILE_OVERRIDE=1.0.0
+```
+
+mv -n保留已有项目.env；要更换Key时明确修改目标配置，不将上传成功误认为旧配置已覆盖。下面命令自动识别已加载环境或设备现有环境脚本，旧install路径不存在时不再强行source：
+
+```bash
+source scripts/bootstrap_robot_env.sh
 python3 scripts/robot_preflight.py
 ```
 
-`mv -n`只在目标配置不存在时移入配置；若机器人已经有项目 `.env`，保留原配置，不覆盖。出现“依赖和音频接口预检通过”后继续。预检不表示实际声音或动作已经通过；若报错，停在这一步保留输出，不替换原生SDK、不进入PC1开发或修改运控。
+预检核对依赖、包ABI和必要音频字段。SDK版本号仅作记录；没有匹配ABI、缺消息类型/字段或未加载ROS仍会报错。需要设备方的其他入口时先export X2_ENV_SETUP或X2_AIMDK_SETUP；不会修改原生文件。
 
-### 步骤5：机器人PC2设置only_voice并进入PC3
+### 每次启动自研交互与查看食堂反馈
 
-```bash
-ros2 service call /aimdk_5Fmsgs/srv/SetAgentPropertiesRequest aimdk_msgs/srv/SetAgentPropertiesRequest "{contents: {properties: [{key: {value: 2}, value: 'only_voice'}]}}"
-```
+#### 1. PC2：设置only_voice并恢复原生收音
 
-等看到 `response` 后，再执行：
-
-```bash
-ssh agi@10.0.1.42
-```
-
-输入PC3密码并核对横幅（已测设备为SoC2）。此时才进入PC3；两层SSH的提示符都可能是 `agi@agi`。
-
-### 步骤6：机器人PC3逐条重启原生agent
-
-先记录当前Agent的PID及启动时间：
-
-```bash
-ps -eo pid,ppid,lstart,etime,comm | awk 'NR==1 || $NF=="Agent"'
-```
-
-只执行一次停止命令：
-
-```bash
-aima em stop-app agent
-```
-
-停止返回成功后，等待5秒再做只读核对：
-
-```bash
-sleep 5
-ps -eo pid,ppid,lstart,etime,comm | awk 'NR==1 || $NF=="Agent"'
-timeout 10s aima em get-app agent
-printf '查询退出码：%s\n' "$?"
-```
-
-- 若已出现新PID或新的启动时间，且管理查询正常，不再执行启动命令；返回PC2验证模式、收音及实际语音。
-- 仅当Agent进程未出现、管理查询正常且未报告正在启停时，才执行下面的启动命令一次。
-- 若旧进程仍在、管理查询超时或报错，先停在本步骤保留输出，不重复启停或杀进程。
-
-```bash
-aima em start-app agent
-```
-
-启动返回后必须再执行：
-
-```bash
-sleep 5
-ps -eo pid,ppid,lstart,etime,comm | awk 'NR==1 || $NF=="Agent"'
-```
-
-必须有Agent进程行才继续；若只有表头，原生Agent未保持运行，不要启动自研程序。`get-app`只显示配置时不能代替进程确认。
-
-如果启动返回 `already running`，不要再次启动；核对报错PID的启动时间和管理状态，再验证实际功能。独立500错误不能一概当作重复启动。上述检查也不能保证不存在并发启动，最终以进程状态和现场功能为准。
-
-确认已出现新Agent且管理查询正常后，返回PC2：
-
-```bash
-exit
-```
-
-现在返回PC2。若出现already running、500或其他错误，停在该步骤，通过 `aima em get-app agent` 只读核查，不盲目反复重启或杀进程。不要使用stop-all。
-
-先不启动自研程序，说原生唤醒词并问“现在几点”，结合原生agent启动结果确认原生大模型已停止回答。没有声音本身不足以证明模式成功，下一步还要实际验证自研收音与回答。only_voice保留自研接入所需的原生语音链路，不是永久停止原生agent。
-
-### 步骤7：机器人PC2启动完整自研交互
-
-先执行下列只读命令，运行第二条时说唤醒词和一句话；应有发布端且输出1，再启动自研程序：
-
-```bash
-ros2 topic info /agent/process_audio_output -v
-timeout 20s ros2 topic echo /agent/process_audio_output --field stream_id --qos-reliability best_effort --qos-durability volatile
-```
-
-话题不存在先恢复PC3原生Agent，不更改麦流碰运气。两个enable表现开关缺一项就不能达到完整表情动作效果。
-
-需要动作时先确认机器人稳定站立。以下命令在PC2运行，保留窗口：
+停止旧自研Agent后执行：
 
 ```bash
 cd /home/agi/eldercare-x2/eldercare_x2
-if [ -f /home/agi/aimdk/install/local_setup.bash ]; then
-    source /home/agi/aimdk/install/local_setup.bash
-fi
-mkdir -p logs
-SESSION_ID=$(date +%Y%m%d_%H%M%S)
-export X2_AUDIO_PROFILE_OVERRIDE=1.0.0
-export DOUBAO_ASR_HOTWORDS='["灵犀"]'
-export X2_ONLY_VOICE_CONFIRMED=1
-python3 scripts/run_robot_agent.py --transport aimdk --enable-robot-audio --competition-mode --health-semantic model --llm-model doubao-seed-2-0-mini-260428 --presentation-backend aimdk --enable-robot-presentation --enable-robot-motion --vad-idle-seconds 1.5 --aimdk-streaming-asr --dining-feedback-records data/dining_feedback.jsonl --log-file "logs/autonomy_${SESSION_ID}.log" --metrics-file "logs/autonomy_${SESSION_ID}_metrics.json"
+bash scripts/robot_interaction_mode.sh only_voice
 ```
 
-看到会话就绪、等待唤醒后，说“你好灵犀”，等它问候后再回答状态。本次启用Mini对话、ASR、TTS、屏幕表情、预设动作与食堂反馈保存。程序不会自行把零力矩切为站立。日志写在本次新机器人项目的 `logs/`，食堂数据写在 `data/dining_feedback.jsonl`。
+该命令明确设置only_voice，再通过SSH在PC3刷新原生Agent，需要输入PC3密码。它不会由Agent自行调用。停止失败/旧PID仍存在时停止流程；旧进程退出后若已自动恢复，不重复启动，否则只启动一次并确认真实进程。get-app只返回配置不能证明进程运行。
 
-### 步骤8：电脑另开PowerShell打开反馈网页
+**原生Agent须保持运行，它提供收音；only_voice暂停原生大模型问答。** 服务返回和进程存在仍不等于已确认实际模式。先问原生唤醒词“现在几点”，结合下一步实际收音确认，不能只因没有声音判定成功。若本次已完成这些步骤，可跳过重复切换。需要手工处理时见[原生状态与错误](docs/zh-CN/cross-version-integration.md#原生agent状态)。
 
-不要关闭Agent窗口。另开电脑PowerShell，只需复制以下两个代码框。
+#### 2. PC2：启动完整自研交互
 
-**第一步：整体复制并执行下面这段命令。** 它会暂停，等待你输入仓库根目录；输入后自动检查路径、进入交付目录并打开网页工具，无需再执行其他目录切换或启动命令。
+由操作者通过原生控制方式让机器人稳定站立并留出手臂空间，然后执行：
+
+```bash
+bash scripts/start_robot_agent.sh --confirm-only-voice
+```
+
+--confirm-only-voice是人工确认标志，不会替你切模式。统一入口默认启用Mini对话、语音、表情、动作、实时ASR、1.5秒缺END收尾、食堂记录与运行日志，默认TLS1.2；无需临时Python补丁或长参数。
+
+**看到等待实际VAD音频后，在30秒内说“灵犀灵犀”或“你好灵犀”，再说一句话。** 程序观察实际麦流并保留第一句话；版本号不参与猜测。单一路径选择后显示实际stream_id，未收到音频、多路歧义或同话题存在多个发布端时会明确停止，不把“会话连接建立”当作全部功能就绪。需要更长准备时间可设置X2_AUDIO_WAIT_SECONDS（5到120秒）。
+
+已知实际麦流时也可显式指定：
+
+```bash
+bash scripts/start_robot_agent.sh --confirm-only-voice --mic-stream-id 1
+```
+
+只测试语音时加--voice-only；希望缺少表情/动作接口时明确降级运行则加--allow-partial。默认完整模式缺必要适配会停止，不悄悄省略功能。动作始终保留稳定站立、控制状态、8秒间隔和不确定请求不重发的约束。
+
+电脑也可在仓库根目录或交付目录运行start_robot_agent.cmd，输入PC2 IP并登录；前提同样是已完成only_voice和站立准备。它调用同一个机器人启动入口。
+
+#### 3. 电脑另开PowerShell：打开食堂反馈网页
+
+保留Agent窗口。若在仓库根目录，执行：
+
+```powershell
+.\open_dining_dashboard.cmd
+```
+
+若从现成交付目录启动，执行同名文件。输入当前机器人IP，在新SSH窗口自行输入密码并保留窗口；浏览器会打开脚本实际打印的localhost地址（通常http://127.0.0.1:18765/）。多套部署并存时选择本轮Agent所在目录。
+
+网页只负责查看，Agent负责保存：食堂描述→复述→用户明确确认→data/dining_feedback.jsonl。不开网页也会保存，打开网页可查历史，网页new不代表已通知食堂工作人员。
+
+#### 4. 联测与停止
+
+依次测试唤醒、环节一状态问询、环节二生活安排、挥手/间隔8秒后比心、表情，以及食堂反馈确认和网页新增记录。观察完整播音、动作收回与站立。服务accepted只代表受理。
+
+机器人播完后按Ctrl+C停止Agent，关闭网页SSH窗口。临时标志可清理：
+
+```bash
+unset X2_ONLY_VOICE_CONFIRMED DOUBAO_ASR_HOTWORDS X2_AUDIO_PROFILE_OVERRIDE
+```
+
+这不会恢复原生问答，不删除配置/记录。日志保存在项目logs中；不保存录音，配置与日志都不自动上传GitHub。
+
+<a id="现场部署"></a>
+
+## 使用当前电脑部署到另一台X2
+
+本节与首次部署并列，适用于电脑已有源码、私有.env和交付包。机器人与电脑同网，确认PC2当前IP和原生问答正常。
+
+电脑另开PowerShell，先整体执行：
 
 ```powershell
 & {
     $ProjectDir = (Read-Host '输入电脑上的仓库根目录').Trim().Trim('"')
-    if ([string]::IsNullOrWhiteSpace($ProjectDir)) { throw '仓库根目录不能为空，请重新执行本段命令并填写路径' }
-    $HandoffDir = Join-Path $ProjectDir 'dist\x2_v1_handoff'
-    if (-not (Test-Path -LiteralPath (Join-Path $HandoffDir 'open_dining_dashboard.cmd') -PathType Leaf)) { throw '未找到网页入口，请确认填写的是仓库根目录且交付包已准备好' }
-    Set-Location -LiteralPath $HandoffDir -ErrorAction Stop
-    & .\open_dining_dashboard.cmd
+    if ([string]::IsNullOrWhiteSpace($ProjectDir)) { throw '仓库根目录不能为空' }
+    Set-Location -LiteralPath $ProjectDir -ErrorAction Stop
+    if (-not (Test-Path -LiteralPath '.\dist\x2_v1_handoff\eldercare_x2_aarch64_py310.zip')) { throw '先构建当前交付包' }
+    if (-not (Test-Path -LiteralPath '.\.env')) { throw '先准备私有.env' }
+    Get-Content -LiteralPath '.\dist\x2_v1_handoff\source-commit.txt'
 }
 ```
 
-**第二步：出现“输入电脑上的仓库根目录：”后，只粘贴下面这一行，再按回车。** 不加 `cd`，不加引号，也不要留空。第二个代码框是路径输入值，不是独立执行的PowerShell命令。
+出现输入提示后只粘贴仓库目录路径，不加cd、不加引号。当前开发电脑示例：
 
 ```text
 C:\Users\LENOVO\Desktop\2026浙江省数智【具身智能应用实践赛道】文件\智慧养老\智慧养老_参赛源码
 ```
 
-这是电脑上的仓库根目录，不是机器人路径，也不是 `dist\x2_v1_handoff` 子目录。其他电脑填写实际仓库位置。按回车后会自动继续打开网页工具。
-
-按提示输入新机器人当前PC2的Wi-Fi IP，在新开的SSH窗口输入密码；连通后浏览器自动打开。保留网页SSH窗口。若有多套部署，选择与当前Agent一致的 `/home/agi/eldercare-x2/eldercare_x2`。实际浏览地址以启动工具输出为准。
-
-网页只负责查看，Agent在用户明确确认后负责保存。不开网页不影响保存；网页不会替代运行中的Agent，也不表示意见已实际发送给食堂工作人员。
-
-### 步骤9：逐项验收新机器人
-
-| 测试 | 操作与通过标准 |
-|---|---|
-| 语音与健康问答 | 唤醒后说“我今天感觉不错”，确认识别内容正确、回答承接、声音完整连续 |
-| 日常安排 | 问“今天有什么注意事项”，核对日常安排和提醒内容 |
-| 表情 | 现场观察开心、关切等表情，不能只凭accepted日志判定可见 |
-| 动作 | 测试挥手及双手比心，间隔至少8秒；实际完整执行并收回、站立稳定 |
-| 食堂闭环 | 说“今天食堂的汤有点咸，希望少放一点盐”，等复述后说“确认提交”；核对JSONL新增及网页新增记录 |
-
-当前已有的实测效果不等于这台新机器人已通过。记录本次预检、源码版本、现场语音/表情/动作结果和食堂保存结果后，再确认复现成功。
-
-### 步骤10：停止自研Agent并恢复原生交互
-
-在Agent窗口按Ctrl+C，程序退出后在PC2执行：
-
-```bash
-unset X2_ONLY_VOICE_CONFIRMED DOUBAO_ASR_HOTWORDS X2_AUDIO_PROFILE_OVERRIDE
-if [ -f /home/agi/aimdk/install/local_setup.bash ]; then
-    source /home/agi/aimdk/install/local_setup.bash
-fi
-ros2 service call /aimdk_5Fmsgs/srv/SetAgentPropertiesRequest aimdk_msgs/srv/SetAgentPropertiesRequest "{contents: {properties: [{key: {value: 2}, value: 'normal'}]}}"
-```
-
-等返回响应后，仍在PC2执行：
-
-```bash
-ssh agi@10.0.1.42
-```
-
-进入PC3后，先记录当前Agent的PID及启动时间：
-
-```bash
-ps -eo pid,ppid,lstart,etime,comm | awk 'NR==1 || $NF=="Agent"'
-```
-
-只执行一次停止命令：
-
-```bash
-aima em stop-app agent
-```
-
-停止返回成功后，等待5秒再做只读核对：
-
-```bash
-sleep 5
-ps -eo pid,ppid,lstart,etime,comm | awk 'NR==1 || $NF=="Agent"'
-timeout 10s aima em get-app agent
-printf '查询退出码：%s\n' "$?"
-```
-
-- 若已出现新PID或新的启动时间，且管理查询正常，不再执行启动命令；返回PC2验证模式、收音及实际语音。
-- 仅当Agent进程未出现、管理查询正常且未报告正在启停时，才执行下面的启动命令一次。
-- 若旧进程仍在、管理查询超时或报错，先停在本步骤保留输出，不重复启停或杀进程。
-
-```bash
-aima em start-app agent
-```
-
-启动返回后必须再执行：
-
-```bash
-sleep 5
-ps -eo pid,ppid,lstart,etime,comm | awk 'NR==1 || $NF=="Agent"'
-```
-
-必须有Agent进程行才继续；若只有表头，原生Agent未保持运行，不要启动自研程序。`get-app`只显示配置时不能代替进程确认。
-
-如果启动返回 `already running`，不要再次启动；核对报错PID的启动时间和管理状态，再验证实际功能。独立500错误不能一概当作重复启动。上述检查也不能保证不存在并发启动，最终以进程状态和现场功能为准。
-
-确认已出现新Agent且管理查询正常后，返回PC2：
-
-```bash
-exit
-```
-
-此时不启动自研Agent，说原生唤醒词并问“现在几点”，实际听到原生回答才算恢复完成。关闭网页SSH窗口只停止查看服务，不删除反馈；清理环境变量或退出SSH不会自动恢复normal。
+其他电脑填写自己的实际路径。确认交付提交为本次构建后，依次执行上面的[C上传](#c-电脑powershell上传并登录pc2)、[D解压](#d-机器人pc2解压)、only_voice、统一启动和反馈网页步骤。不复用旧机器人IP，不重新下载依赖到机器人，不复制旧反馈作为新机验收。
 
 ## 恢复原生交互
 
-先在自研Agent窗口按 `Ctrl+C`，确认停止。PC2 SSH执行：
+先Ctrl+C停止自研Agent，在PC2项目目录执行：
 
 ```bash
-if [ -f /home/agi/aimdk/install/local_setup.bash ]; then
-    source /home/agi/aimdk/install/local_setup.bash
-fi
-ros2 service call /aimdk_5Fmsgs/srv/SetAgentPropertiesRequest aimdk_msgs/srv/SetAgentPropertiesRequest "{contents: {properties: [{key: {value: 2}, value: 'normal'}]}}"
+bash scripts/robot_interaction_mode.sh normal
 ```
 
-等返回响应，仍在PC2执行：
-
-```bash
-ssh agi@10.0.1.42
-```
-
-进入已核对的PC3后，逐条执行、每步确认成功再继续：
-
-先记录当前Agent的PID及启动时间：
-
-```bash
-ps -eo pid,ppid,lstart,etime,comm | awk 'NR==1 || $NF=="Agent"'
-```
-
-只执行一次停止命令：
-
-```bash
-aima em stop-app agent
-```
-
-停止返回成功后，等待5秒再做只读核对：
-
-```bash
-sleep 5
-ps -eo pid,ppid,lstart,etime,comm | awk 'NR==1 || $NF=="Agent"'
-timeout 10s aima em get-app agent
-printf '查询退出码：%s\n' "$?"
-```
-
-- 若已出现新PID或新的启动时间，且管理查询正常，不再执行启动命令；返回PC2验证模式、收音及实际语音。
-- 仅当Agent进程未出现、管理查询正常且未报告正在启停时，才执行下面的启动命令一次。
-- 若旧进程仍在、管理查询超时或报错，先停在本步骤保留输出，不重复启停或杀进程。
-
-```bash
-aima em start-app agent
-```
-
-启动返回后必须再执行：
-
-```bash
-sleep 5
-ps -eo pid,ppid,lstart,etime,comm | awk 'NR==1 || $NF=="Agent"'
-```
-
-必须有Agent进程行才继续；若只有表头，原生Agent未保持运行，不要启动自研程序。`get-app`只显示配置时不能代替进程确认。
-
-如果启动返回 `already running`，不要再次启动；核对报错PID的启动时间和管理状态，再验证实际功能。独立500错误不能一概当作重复启动。上述检查也不能保证不存在并发启动，最终以进程状态和现场功能为准。
-
-确认已出现新Agent且管理查询正常后，返回PC2：
-
-```bash
-exit
-```
-
-返回PC2后，不运行自研Agent，说原生唤醒词并问“现在几点”，实际听到原生回答才算恢复。停止脚本、清理变量或退出SSH都不会自动恢复normal。出现报错先停在该步骤排查，不将服务请求返回等同于模式生效。
+输入PC3密码，确认真实Agent进程恢复，再说原生唤醒词、问“现在几点”，以正常回答为准。此命令只调用交互模式服务和原生Agent管理，不修改SDK、系统或运控。
 
 ## 清理自研项目并重新部署
 
@@ -665,7 +255,7 @@ exit
 
 ```bash
 cd /home/agi
-pgrep -af 'run_robot_agent.py|feedback_dashboard.py|aimdk_.*probe.py|aimdk_asr_diagnostic.py'
+pgrep -af 'start_robot_agent.py|run_robot_agent.py|feedback_dashboard.py|aimdk_.*probe.py|aimdk_asr_diagnostic.py'
 find /home/agi -mindepth 1 -maxdepth 1 \( -iname '*eldercare*' -o -iname '*x2*' -o -name logs \) -printf '%y %p\n'
 ```
 
@@ -692,7 +282,7 @@ if target.resolve().parent != Path('/home/agi').resolve():
 
 check = subprocess.run(
     ['pgrep', '-af',
-     'run_robot_agent.py|feedback_dashboard.py|aimdk_.*probe.py|aimdk_asr_diagnostic.py'],
+     'start_robot_agent.py|run_robot_agent.py|feedback_dashboard.py|aimdk_.*probe.py|aimdk_asr_diagnostic.py'],
     capture_output=True, text=True
 )
 if check.returncode != 1:
@@ -719,22 +309,21 @@ find /home/agi -mindepth 1 -maxdepth 1 \( -iname '*eldercare*' -o -iname '*x2*' 
 
 ## 常见问题
 
-2026-12-03日志已确认原生Agent停止等待10秒后被EM强制终止，随后EM在手动启动前启动了新进程。README的四处切换/恢复流程均改为先查状态、按需启动；不修改原生守护、系统服务或SDK。启动来源及退出超时根因仍待确认，详见[本次分析](docs/zh-CN/2026-12-03-native-agent-restart-analysis.md)。
-
-| 现象 | 先检查什么 |
+| 现象 | 处理 |
 |---|---|
-| SDK显示0.0.0、旧环境脚本不存在 | 现场已预加载ROS消息包；使用本文条件加载和显式音频配置，不改version文件、不覆盖SDK |
-| `/agent/process_audio_output` 不存在 | 检查PC3原生Agent进程；仅停止而未启动会使收音链路消失 |
-| 有音频话题但无法识别 | 读取实际stream_id；本轮为1，不能从Agi版本推定为0 |
-| Windows提示source、python3或Linux路径不存在 | SSH是否断开了？先重新登录PC2 |
-| Python找不到 `/home/agi/scripts/...` | 是否漏了 `cd /home/agi/eldercare-x2/eldercare_x2` |
-| `The passed service type is invalid` | 在PC2重新source AimDK，再核对接口 |
-| aima列表里没有agent | 是否在PC2执行？手头机器原生agent在PC3 |
-| `already running / 500` | 已确认过旧Agent退出后EM先启动新Agent、随后手动启动重复的情况；查PID/启动时间、管理状态及实际功能，不重复启停。[日志分析](docs/zh-CN/2026-12-03-native-agent-restart-analysis.md) |
-| 没表情或动作 | 是否开启对应参数？检查表现回执、冷却、控制权、站立；accepted不等于已完成 |
-| 网页启动报Bash的compile语法错误 | 旧版网页工具在PowerShell 5.1传递引号时出错；电脑端更新 `scripts/open_dining_dashboard.ps1`，无需重传机器人程序或清空反馈。修正见2026-12-03的CHANGELOG |
-| 网页打不开 | 是否在电脑运行入口、完成密码输入并保留SSH窗口？使用脚本打印的本地URL |
-| 网页没有新记录 | Agent是否运行、意见是否明确确认、Agent与网页是否读取同一JSONL路径 |
+| SDK标记0.0.0/未知 | 不再因标签拒绝启动；检查消息接口、ROS环境和包ABI |
+| install/local_setup.bash不存在 | 使用bootstrap自动加载；已预加载的ROS可直接用，其他设备入口用X2_ENV_SETUP指定 |
+| Agent连接建立但没声音 | 看是否收到实际VAD；音频话题不存在先查PC3原生进程，存在但无数据再查唤醒/麦流/ROS组网 |
+| 多路麦流/话题 | 使用--mic-stream-id或X2_AUDIO_INPUT_TOPIC明确指定，不靠版本猜测 |
+| ASR EOF/BAD_RECORD_MAC | 默认TLS1.2；保留证书校验，握手最多2次重试、总等待15秒；持续失败需排查网络/服务，不能保证自动恢复 |
+| 401/403/429或证书校验失败 | 不自动重复请求；核对Key、资源权限/额度或证书，不关闭证书校验 |
+| 没动作 | 完整入口已包含开关；检查站立、控制权、8秒间隔、接口适配及回执 |
+| already running/500 | 检查真实进程和音频，不能把所有500当作成功；不反复杀进程或重启 |
+| Python/CPU不匹配 | 重建对应依赖包或使用匹配的官方容器；不移除ABI检查强行加载 |
+| 网页没新增 | Agent运行、明确确认、网页与Agent的JSONL路径相同；网页本身不负责保存 |
+| Windows提示source/python3不存在 | 当前是电脑PowerShell；先SSH进入PC2，再执行Linux命令 |
+
+完整只读接口报告：PC2项目目录执行source scripts/bootstrap_robot_env.sh，再运行python3 scripts/robot_capabilities.py。报告不录音、不读Key、不下发动作。接口新增且不影响必需字段时可兼容；改名/语义变化未有适配器时仍需实现和真机验收。
 
 ## 演示视频
 
@@ -750,33 +339,35 @@ find /home/agi -mindepth 1 -maxdepth 1 \( -iname '*eldercare*' -o -iname '*x2*' 
 
 ## 容器镜像交付
 
-**以下为历史镜像交付记录，不包含2026-12-05现场适配与本次退出修正。当前已验证的是ZIP现场部署，旧镜像不会随Git更新自动改变。**
+容器与ZIP共享本次TLS、音频及启动代码。镜像构建文件和Actions已同步更新；每次源码变更生成新的提交号镜像，旧镜像不会自动包含优化。只使用Actions成功构建、源码摘要匹配的交付附件，不能拿历史镜像当当前版本。
 
-当前全部应用运行代码已纳入ARM64镜像构建，完整入口覆盖语音、表情、动作与食堂反馈。后续运行源码或依赖更新自动构建新镜像，并以Git提交号标记、校验源码一致性；旧镜像不会自行包含未来优化。Actions提供可复制导入的镜像及启动交付包，成功发布的GHCR镜像支持提交号回滚。
+在官方允许且已安装Podman/Docker的设备上，按[docker交付说明](docker/CONTAINER-QUICKSTART.md)导入：
 
-在官方允许的PC2容器环境中，交付目录运行 `bash run.sh load`、`bash run.sh preflight`；确认only_voice和稳定站立后运行 `X2_ONLY_VOICE_CONFIRMED=1 bash run.sh full-agent`。电脑查看网页使用 `open_container_feedback.cmd`，与ZIP部署的入口分开。Key、SDK/固件及DDS配置仍由目标设备提供。
+```bash
+bash run.sh load
+bash run.sh preflight
+```
 
-2026-11-20完整ARM64镜像已构建并发布，234项云端离线回归及源码摘要校验通过，离线交付附件已生成。[本次镜像、digest与下载记录](docs/zh-CN/2026-11-20-full-container-build.md)。
+容器模式先执行bash run.sh mode-only-voice，确认服务响应后在宿主机使用交付scripts/native_agent_control.sh通过SSH刷新PC3。完整命令见[docker交付说明](docker/CONTAINER-QUICKSTART.md)，避免依赖宿主机ROS。确认原生only_voice并稳定站立后：
 
-**容器真机验收尚未完成，当前不要替换已验证的ZIP部署。** 官方路径使用Podman，适用范围与机载版本需要核对。[镜像交付和验证步骤](docs/zh-CN/docker-reproduction.md)、[随包操作指南](docker/CONTAINER-QUICKSTART.md)。
+```bash
+export X2_ONLY_VOICE_CONFIRMED=1
+bash run.sh full-agent
+```
 
-2026-11-20本机只读核对：PC2没有Podman，Docker客户端存在但系统服务被masked，不能直接导入运行。需设备方确认并提供获准容器环境；不自行解除禁用或重启当前运行的containerd。[查询结果及本地交付位置](docs/zh-CN/2026-11-20-full-container-build.md#本机交付与pc2只读核对)。
+容器入口同样自动加载只读挂载的SDK，使用真实麦流发现及TLS1.2，记录持久化在state目录。SDK/ROS/系统库须与目标固件匹配；不替换原生SDK。已有设备Docker服务被禁用时，不自行解禁；需设备方提供官方环境。官方v1.2.0起要求PC2容器构建运行，外部上位机跨机模式另需匹配SDK和ROS组网。[官方说明](https://x2-aimdk.agibot.com/zh-cn/latest/quick_start/prerequisites.html)。
 
-官方版本说明：v1.0.0的文件系统隔离沙盒暂不支持Docker；v1.1.0新增Podman容器开发，v1.2.0起要求容器内开发。当前机器如要使用镜像，需要设备方确认配套系统/固件及SDK环境，不能只换SDK或解除服务禁用。[官方更新记录](https://x2-aimdk.agibot.com/zh-cn/latest/changelog.html)。
+截至本次记录，容器运行入口和构建流程已更新，尚未取得本次容器整包真机验收。历史镜像记录见[2026-11-20构建](docs/zh-CN/2026-11-20-full-container-build.md)。
 
 ## 代码与开发文档
 
 | 主题 | 入口 |
 |---|---|
-| 首次部署、接口探针与兼容性 | [复现指南（v0.3.0语音基线）](docs/zh-CN/reproduce-on-x2.md)、[现场部署选择](docs/zh-CN/onsite-deployment.md)；当前完整联动按本README |
-| 29项动作及表情 | [自主表现目录](docs/zh-CN/autonomous-presentation.md)、[11月19日联调](docs/zh-CN/2026-11-19-presentation-integration.md) |
-| 食堂意见与网页 | [食堂反馈步骤](docs/zh-CN/stage4-dining-feedback.md) |
-| PC2自研文件与磁盘占用 | [已核对的项目文件清单](docs/zh-CN/2026-11-20-pc2-project-inventory.md)，仅盘点自研目录，不修改原生代码 |
-| 语音对照与历史问题 | [语音验收](docs/zh-CN/voice-dialogue-acceptance.md)、[ASR诊断](docs/zh-CN/2026-11-18-x2-asr-diagnosis.md)、[播音与保存路径](docs/zh-CN/2026-11-18-playback-and-feedback-path.md) |
-| 模型比较与版本 | [四模型记录](docs/zh-CN/model-evaluation/2026-11-08/赛事评分对比.md)、[版本管理](docs/zh-CN/version-management.md)、[CHANGELOG](CHANGELOG.md) |
-| Docker候选 | [构建记录](docs/zh-CN/2026-11-18-container-build.md)、[容器复现](docs/zh-CN/docker-reproduction.md)，尚未真机验收 |
-| 主要代码 | `x2_agent/agent.py` 会话；`model_dialogue.py` 模型规划；`aimdk_*` 真机音频；`presentation.py` 表情动作；`dining_feedback.py` 保存；`scripts/run_robot_agent.py` 启动 |
+| 本次适配、限制和测试 | [跨版本接入说明](docs/zh-CN/cross-version-integration.md) |
+| 赛场环境差异与原始原因 | [12月5日现场记录](docs/zh-CN/2026-12-05-onsite-integration.md) |
+| 原生Agent异常历史 | [启停分析](docs/zh-CN/2026-12-03-native-agent-restart-analysis.md) |
+| 动作表情目录 | [自主表现](docs/zh-CN/autonomous-presentation.md) |
+| 食堂反馈 | [使用说明](docs/zh-CN/stage4-dining-feedback.md) |
+| 版本与来源 | [CHANGELOG](CHANGELOG.md)、[版本管理](docs/zh-CN/version-management.md)、[开源引用](开源引用说明.md) |
 
-仿真回归：准备Unity便携模拟器及依赖、私有 `.env` 后，在电脑仓库根目录执行 `python agent.py --competition-mode --health-semantic model`，详见[中文开发指南](docs/zh-CN/README.md)。本README的真机入口使用AimDK，不使用Unity连接。
-
-`.gitignore` 排除私有配置、运行日志、录音、真实JSONL和生成ZIP。药品资料与提醒为演示配置，不能代替个人医嘱或真实预约。开源来源见[开源引用说明](开源引用说明.md)。
+私有配置、运行日志、录音和真实JSONL不提交Git。药品与提醒配置为演示资料，不能代替个人医嘱或真实预约。

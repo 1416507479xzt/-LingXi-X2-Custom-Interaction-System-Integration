@@ -274,10 +274,12 @@ class AimdkTests(unittest.IsolatedAsyncioTestCase):
         b.enable_motion = True
         b.last_motion = float("-inf")
         b.node = NS(get_clock=lambda: NS(now=lambda: NS(to_msg=lambda: "current_stamp")))
-        b.types = {k: NS(Request=lambda: NS(motion=NS(value=0), area=NS(value=0),
-                                            header=NS(stamp=None),
-                                            request=NS(header=NS(stamp=None))))
-                   for k in ("emoji", "motion", "mode")}
+        b.types = {
+            'emoji': NS(Request=lambda: NS()),
+            'motion': NS(Request=lambda: NS(motion=NS(value=0), area=NS(value=0),
+                                           header=NS(stamp=None), play_timestamp=99)),
+            'mode': NS(Request=lambda: NS(request=NS(header=NS(stamp=None)))),
+        }
         calls = []
         async def call(kind, req):
             calls.append((kind, req))

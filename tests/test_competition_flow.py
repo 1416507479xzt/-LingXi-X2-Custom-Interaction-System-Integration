@@ -122,7 +122,7 @@ class CompetitionPipelineTests(unittest.IsolatedAsyncioTestCase):
     async def test_greeting_emits_speech_and_two_skills(self):
         async def speech(texts):
             async for spoken in texts:
-                self.assertEqual(spoken, GREETING)
+                self.assertEqual(spoken, "您好，我在呢。我是灵犀。见到您真好！您今天感觉怎么样？")
                 yield b"\0\0" * 100
 
         with patch.object(self.agent, "speech_stream", speech):

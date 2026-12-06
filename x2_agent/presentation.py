@@ -246,7 +246,8 @@ class AimdkPresentation:
                 status = "blocked"
                 if allowed() and time.monotonic() - self.last_motion >= MOTION_COOLDOWN_SECONDS:
                     mode_request = self.types["mode"].Request()
-                    mode_request.request.header.stamp = self.node.get_clock().now().to_msg()
+                    from .aimdk_runtime import stamp_request, response_envelope
+                    stamp_request(mode_request, self.node.get_clock().now().to_msg())
                     state = await self._call("mode", mode_request)
                     if (state is not None and state.header.code == 0
                             and state.info.action_desc == "STAND_DEFAULT"
@@ -256,17 +257,19 @@ class AimdkPresentation:
                         req.interrupt = False
                         # Match the installed v1.0 example and the physically
                         # verified one-shot probe. Do not use a future schedule.
-                        req.header.stamp = self.node.get_clock().now().to_msg()
-                        req.play_timestamp = 0
+                        stamp_request(req, self.node.get_clock().now().to_msg())
+                        if hasattr(req, 'play_timestamp'):
+                            req.play_timestamp = 0
                         self.last_motion = time.monotonic()
                         response = await self._call("motion", req)
                         status = "unknown" if response is None else (
-                            "accepted" if response.response.header.code == 0 else "rejected")
+                            "accepted" if response_envelope(response).header.code == 0 else "rejected")
                 receipt = {"kind": "gesture", "name": gesture, "status": status}
                 if status in {"accepted", "rejected"}:
-                    receipt.update(code=response.response.header.code,
-                                   task_id=response.response.task_id,
-                                   state=getattr(getattr(response.response, "state", None), "value", None))
+                    body = response_envelope(response)
+                    receipt.update(code=body.header.code,
+                                   task_id=body.task_id,
+                                   state=getattr(getattr(body, "state", None), "value", None))
                 results.append(receipt)
             if pending_emoji is not None:
                 emoji_req, emoji_receipt, since, original_message = pending_emoji

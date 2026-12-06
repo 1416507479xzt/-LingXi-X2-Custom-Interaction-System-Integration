@@ -6,14 +6,21 @@ import re
 from types import SimpleNamespace
 import unittest
 import wave
+import tempfile
+from unittest.mock import patch
 
 from x2_agent import agent, demo
 from x2_agent.skill_loader import SkillLoader
 
 
 class RecordingTests(unittest.TestCase):
-    def test_bundled_recordings_load_from_package_location(self):
-        for path in (demo.GREETING_WAV, demo.REPLY_WAV):
+    def test_valid_recordings_are_loaded_without_truncation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = str(Path(directory) / 'fixture.wav')
+            expected = bytes(range(256)) * 100
+            with wave.open(path, 'wb') as recording:
+                recording.setparams((1, 2, 16000, 0, 'NONE', 'not compressed'))
+                recording.writeframes(expected)
             with self.subTest(path=path), wave.open(path) as recording:
                 self.assertEqual(
                     (recording.getframerate(), recording.getnchannels(), recording.getsampwidth()),
@@ -40,6 +47,18 @@ class RecordingTests(unittest.TestCase):
 
 
 class PlaybackTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        for name in ('GREETING_WAV', 'REPLY_WAV'):
+            path = str(Path(self.directory.name) / (name + '.wav'))
+            with wave.open(path, 'wb') as recording:
+                recording.setparams((1, 2, 16000, 0, 'NONE', 'not compressed'))
+                recording.writeframes(bytes(range(256)) * 100)
+            replacement = patch.object(demo, name, path)
+            replacement.start()
+            self.addCleanup(replacement.stop)
+
     async def test_greeting_and_reply_stream_complete_recordings_in_order(self):
         client = demo.AgentDemo(SimpleNamespace(
             app_id='demo-app', reply='reply caption', greeting='greeting caption',

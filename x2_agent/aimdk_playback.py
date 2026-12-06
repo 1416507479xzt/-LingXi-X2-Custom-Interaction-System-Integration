@@ -10,6 +10,7 @@ import time
 import uuid
 
 from .aimdk_audio import PCM_BYTES_PER_SECOND
+from .aimdk_runtime import response_envelope
 
 
 PLAYBACK_TOPIC = "/aima/hal/audio/playback"
@@ -107,7 +108,7 @@ class AimdkPcmPlayer:
                 raise AudioFocusError("上一轮音频焦点尚未释放")
             response = await self._call(
                 self.request_client, self._focus_request(self.RequestAudioFocus))
-            status = response.reponse.status.value
+            status = response_envelope(response).status.value
             gain = response.focus_response.focus_gain
             if status != 1 or not gain:
                 raise AudioFocusError("机器人未授予音频焦点：status=%s focus_gain=%s" %
@@ -185,7 +186,7 @@ class AimdkPcmPlayer:
                 for attempt in range(2):
                     response = await self._call(
                         self.abandon_client, self._focus_request(self.AbandonAudioFocus))
-                    status = response.reponse.status.value
+                    status = response_envelope(response).status.value
                     gain = response.focus_response.focus_gain
                     if status == 1 and not gain:
                         self._has_focus = False

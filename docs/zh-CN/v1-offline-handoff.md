@@ -1,13 +1,9 @@
-# X2离线包交付：以比赛现场部署为主
+# 离线包交付
 
-当前完整步骤以[仓库README](../../README.md)为准，生成交付目录中的START-HERE.md直接复制当前README，避免两套步骤不一致。
+当前步骤以[README](../../README.md)为准，交付目录START-HERE直接复制同一README。新默认入口为bash scripts/start_robot_agent.sh --confirm-only-voice，TLS1.2已正式集成，不再需要临时补丁。
 
-2026-12-05比赛现场X2 Ultra已实测接入。Agi横幅v1.1.5不等于SDK版本；现场SDK标记0.0.0，环境没有旧install/local_setup.bash，ROS和消息包已预加载。使用显式音频配置1.0.0对应实测麦流1，保留消息接口检查。
+默认包目标Linux aarch64/Python3.10；SDK标记只作记录，实际麦流自动发现。不同Python/CPU须匹配对应ROS和SDK并重建依赖，见[ABI与容器](cross-version-integration.md#依赖与容器)。
 
-开发电脑更新源码后执行 `python scripts/build_v1_handoff.py`。首次构建缺依赖时加 `--download-wheels`，只在电脑下载。整个dist/x2_v1_handoff交给新电脑，Key单独准备。机器人不需要pip下载Python依赖，云端语音和模型仍须联网。
+构建python scripts/build_v1_handoff.py，首次缺wheel时加--download-wheels。完整目录包含机器人ZIP、start_robot_agent.cmd、open_dining_dashboard.cmd、scripts、.env.example、START-HERE.md、source-commit.txt、SHA256SUMS。Key单独准备，旧ZIP/镜像不自动包含更新。
 
-交付目录包含ZIP、网页工具、scripts、.env.example、START-HERE.md、source-commit.txt及SHA256SUMS。源码指纹必须对应本次构建；旧包不因git pull而自动更新。重建后重新上传解压，私有.env、日志和反馈不打包。
-
-原生Agent运行于PC3，切换only_voice并重启后必须核对真实Agent进程，再返回PC2确认音频话题和麦流。只查get-app配置不能证明进程运行。完整启动必须同时启用表情和动作开关。
-
-现场验收与限制见[赛场接入记录](2026-12-05-onsite-integration.md)。未知机器人仍需按实际接口处理；不修改原生系统、SDK或运控。
+only_voice模式设置与原生Agent真实运行需要确认；统一入口不会自行修改原生模式。新的脚本和适配须按README逐项真机验收，不能以本地回归代替实际声音、动作、表情和记录。

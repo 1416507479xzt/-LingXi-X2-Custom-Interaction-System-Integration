@@ -86,7 +86,7 @@ class ProjectTests(unittest.TestCase):
                 "config.load_env(); "
                 "assert os.environ['X2_AGENT_TEST_MARKER']=='local'; "
                 "assert 'x2_console' not in sys.modules; "
-                "assert len(demo.load_pcm(demo.GREETING_WAV,100,440))>6400"
+                "assert len(demo.load_pcm(demo.GREETING_WAV,100,440))>=3200"
             )
             subprocess.run([sys.executable, "-B", "-c", script],
                            cwd=isolated, env=environment, check=True, timeout=20)

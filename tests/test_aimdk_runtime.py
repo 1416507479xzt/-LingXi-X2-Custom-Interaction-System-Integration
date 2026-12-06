@@ -28,10 +28,9 @@ class RuntimeProfileTests(unittest.TestCase):
             with self.assertWarns(RuntimeWarning):
                 self.assertEqual(detect_profile().built_in_mic_stream_id, 1)
 
-    def test_missing_version_without_override_is_rejected(self):
+    def test_missing_version_without_override_uses_capabilities(self):
         with patch.object(Path, "read_text", side_effect=FileNotFoundError):
-            with self.assertRaisesRegex(ValueError, "找不到"):
-                detect_profile()
+            self.assertEqual(detect_profile().built_in_mic_stream_id, 'auto')
 
     def test_invalid_override_is_rejected_even_with_known_sdk(self):
         os.environ["X2_AUDIO_PROFILE_OVERRIDE"] = "0.0.0"
@@ -53,13 +52,14 @@ class RuntimeProfileTests(unittest.TestCase):
         initialize_audio_ros(ros)
         ros.init.assert_not_called()
 
-    def test_known_versions_choose_different_builtin_mic(self):
-        self.assertEqual(profile_from_version("aimdk v1.0.0-ga424add").built_in_mic_stream_id, 1)
-        self.assertEqual(profile_from_version("aimdk v1.1.0-g1234567").built_in_mic_stream_id, 0)
+    def test_known_versions_do_not_guess_actual_microphone(self):
+        self.assertEqual(profile_from_version("aimdk v1.0.0-ga424add").built_in_mic_stream_id, 'auto')
+        self.assertEqual(profile_from_version("aimdk v1.1.0-g1234567").built_in_mic_stream_id, 'auto')
 
-    def test_unknown_version_fails_closed(self):
-        with self.assertRaisesRegex(ValueError, "未验证"):
-            profile_from_version("aimdk v1.2.0-g1234567")
+    def test_unknown_version_is_metadata_not_startup_blocker(self):
+        profile = profile_from_version("aimdk v1.2.0-g1234567")
+        self.assertEqual(profile.version, '1.2.0')
+        self.assertEqual(profile.built_in_mic_stream_id, 'auto')
 
     def test_missing_ros_audio_field_fails_closed(self):
         def fake_type(name, fields):

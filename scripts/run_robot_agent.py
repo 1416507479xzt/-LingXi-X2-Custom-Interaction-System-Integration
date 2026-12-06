@@ -26,6 +26,14 @@ def main():
     from robot_preflight import main as preflight
     if preflight() != 0:
         raise SystemExit("真机预检未通过；Agent 未启动")
+    if '--enable-robot-presentation' in sys.argv or '--enable-robot-motion' in sys.argv:
+        import aimdk_msgs.srv as services
+        from x2_agent.aimdk_runtime import presentation_support
+        support = presentation_support(services)
+        if '--enable-robot-presentation' in sys.argv and not support['emotion']:
+            raise SystemExit('此SDK的表情接口尚未适配；使用统一入口 --allow-partial 或 --voice-only')
+        if '--enable-robot-motion' in sys.argv and not support['motion']:
+            raise SystemExit('此SDK的动作接口尚未适配；使用统一入口 --allow-partial 或 --voice-only')
     from x2_agent.agent import main as agent_main
     agent_main()
 

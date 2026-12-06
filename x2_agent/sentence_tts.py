@@ -6,6 +6,7 @@ import os
 import struct
 import uuid
 import websockets
+from .speech_connection import speech_session
 from .speech_protocol import build_full_request, MSG_ERROR, MSG_SERVER_AUDIO, MSG_SERVER_FULL
 
 TTS_WS_URL = "wss://openspeech.bytedance.com/api/v3/tts/unidirectional/stream"
@@ -62,7 +63,7 @@ async def tts_stream(text: str, speaker: str, key: str, endpoint=None):
                            "audio_params": {"format": "pcm",
                                             "sample_rate": 16000}}}
     endpoint = endpoint or os.environ.get("TTS_SENTENCE_WS_URL", TTS_WS_URL)
-    async with websockets.connect(endpoint, additional_headers=headers,
+    async with speech_session(endpoint, additional_headers=headers,
                                   compression=None, open_timeout=10,
                                   max_size=10 * 1024 * 1024) as ws:
         await ws.send(build_full_request(body))

@@ -1,6 +1,7 @@
 """Read-only compatibility check for a competition-provided X2 PC2."""
 
 import importlib
+import os
 import platform
 from pathlib import Path
 import sys
@@ -12,18 +13,19 @@ sys.path.insert(0, str(ROOT))
 
 
 def main():
-    problems = []
-    if platform.system() != "Linux" or platform.machine() not in ("aarch64", "arm64"):
-        problems.append("requires Linux aarch64")
-    if sys.version_info[:2] != (3, 10):
-        problems.append("requires CPython 3.10")
-    version_path = Path("/home/agi/aimdk/version")
-    version = version_path.read_text(encoding="utf-8").strip() if version_path.exists() else "missing"
+    from x2_agent.deployment import environment_problems
+    from x2_agent.speech_connection import connection_options
+    problems = environment_problems(ROOT)
+    version_path = Path(os.environ.get("X2_SDK_DIR", "/home/agi/aimdk")) / 'version'
+    try:
+        version = version_path.read_text(encoding="utf-8").strip()
+    except (OSError, UnicodeError):
+        version = 'unavailable'
     try:
         from x2_agent.aimdk_runtime import profile_from_version, verify_audio_interfaces
         profile = profile_from_version(version)
-        print("Selected audio profile=%s, built-in mic stream_id=%s" %
-              (profile.version, profile.built_in_mic_stream_id))
+        print("SDK label=%s, input stream=%s (auto means observe real VAD)" %
+              (version, profile.built_in_mic_stream_id))
     except ValueError as exc:
         problems.append(str(exc))
     print("OS=%s machine=%s Python=%s AimDK=%s" %
@@ -51,7 +53,12 @@ def main():
     if problems:
         print("不兼容：" + "; ".join(problems))
         return 1
-    print("依赖和音频接口预检通过；手动配置不证明 SDK 版本兼容；没有测试收音、网络服务或机器人动作。")
+    try:
+        connection_options(os.environ.get('ASR_WS_URL', 'wss://openspeech.bytedance.com/api/v3/sauc/bigmodel_nostream'))
+    except ValueError as error:
+        print('连接配置错误：' + str(error))
+        return 1
+    print("依赖、ABI及音频字段预检通过；版本号不再阻止启动；实际收音和云端连通性须在运行中确认。")
     return 0
 
 

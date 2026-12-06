@@ -8,6 +8,7 @@ import uuid
 from typing import AsyncIterator, Optional, Tuple, Dict, Any
 
 import websockets
+from .speech_connection import connect_speech
 from websockets.protocol import State
 
 # TTS 服务端点 - 可通过环境变量覆盖
@@ -86,7 +87,7 @@ class BidiTtsClient:
         if self.ws is not None and self.ws.state == State.OPEN:
             return
         await self.close()
-        ws = await websockets.connect(
+        ws = await connect_speech(
             self.endpoint, additional_headers={'X-Api-Key': self.key,
                                      'X-Api-Resource-Id': 'seed-tts-2.0',
                                      'X-Api-Connect-Id': str(uuid.uuid4())},

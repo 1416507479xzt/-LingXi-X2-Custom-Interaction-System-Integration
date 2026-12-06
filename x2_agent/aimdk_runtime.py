@@ -13,7 +13,7 @@ VERSION_FILE = Path("/home/agi/aimdk/version")
 @dataclass(frozen=True)
 class AudioProfile:
     version: str
-    built_in_mic_stream_id: int
+    built_in_mic_stream_id: object = "auto"
 
 
 PROFILES = {
@@ -33,21 +33,21 @@ def profile_from_version(version_text):
         )
         return PROFILES[override]
     match = re.search(r"\baimdk\s+v(\d+\.\d+\.\d+)\b", version_text, re.I)
-    if not match:
-        raise ValueError("无法从机载 version 文件识别 AimDK 版本")
-    version = match.group(1)
-    if version not in PROFILES:
-        raise ValueError("未验证的 AimDK %s；停止真机音频，先核对现场接口" % version)
-    return PROFILES[version]
+    version = match.group(1) if match else "unknown"
+    # A version label is diagnostic metadata, not a capability contract.
+    # Never infer a microphone from it. Keep old explicit profiles available.
+    return AudioProfile(version)
 
 
-def detect_profile(version_file=VERSION_FILE):
+def detect_profile(version_file=None):
+    if version_file is None:
+        version_file = Path(os.environ.get("X2_SDK_DIR", "/home/agi/aimdk")) / 'version'
     try:
         text = Path(version_file).read_text(encoding="utf-8")
-    except OSError as exc:
+    except (OSError, UnicodeError):
         if os.environ.get("X2_AUDIO_PROFILE_OVERRIDE", "").strip():
             return profile_from_version("")
-        raise ValueError("找不到机载 AimDK version 文件") from exc
+        return AudioProfile("unknown")
     return profile_from_version(text)
 
 
@@ -58,6 +58,44 @@ def initialize_audio_ros(ros):
         ros.init(signal_handler_options=SignalHandlerOptions.NO)
 
 
+def response_envelope(response):
+    """Support the SDK's historical 'reponse' typo and corrected spelling."""
+    for name in ("reponse", "response"):
+        if hasattr(response, name):
+            return getattr(response, name)
+    raise ValueError("音频响应没有 reponse/response 包装字段")
+
+
+def stamp_request(request, stamp):
+    """Known SDK header layouts; never send an unstamped motion by guessing."""
+    pending = [request]
+    for _ in range(3):
+        following = []
+        for holder in pending:
+            if hasattr(holder, 'stamp'):
+                holder.stamp = stamp
+                return
+            for name in ('header', 'request'):
+                value = getattr(holder, name, None)
+                if value is not None:
+                    following.append(value)
+        pending = following
+    raise ValueError('不支持的请求时间戳结构，未发送请求')
+
+
+def presentation_support(services):
+    def supports(name, side, fields):
+        typ = getattr(services, name, None)
+        if typ is None:
+            return False
+        return fields <= set(getattr(typ, side).get_fields_and_field_types())
+    face = supports('PlayEmoji', 'Request', {'emotion_id', 'mode', 'priority'})
+    face = face and supports('PlayEmoji', 'Response', {'success'})
+    motion = supports('GetMcAction', 'Response', {'header', 'info'})
+    motion = motion and supports('SetMcPresetMotion', 'Request', {'area', 'motion', 'interrupt'})
+    return {'emotion': bool(face), 'motion': bool(motion)}
+
+
 def verify_audio_interfaces(processed_audio_type, playback_type,
                             request_focus_type, abandon_focus_type):
     """Read-only message shape check before making a ROS publisher or client."""
@@ -65,9 +103,9 @@ def verify_audio_interfaces(processed_audio_type, playback_type,
         (processed_audio_type, {"stream_id", "audio_vad_state", "audio_data"}),
         (playback_type, {"stamps", "info", "data", "pkg_name", "token_id"}),
         (request_focus_type.Request, {"request", "focus_requester"}),
-        (request_focus_type.Response, {"reponse", "focus_response"}),
+        (request_focus_type.Response, {"focus_response"}),
         (abandon_focus_type.Request, {"request", "focus_requester"}),
-        (abandon_focus_type.Response, {"reponse", "focus_response"}),
+        (abandon_focus_type.Response, {"focus_response"}),
     ]
     for ros_type, required in checks:
         actual = set(ros_type.get_fields_and_field_types())
@@ -75,3 +113,6 @@ def verify_audio_interfaces(processed_audio_type, playback_type,
         if missing:
             raise ValueError("ROS 接口 %s 缺字段：%s" %
                              (ros_type.__name__, ", ".join(sorted(missing))))
+    for service in (request_focus_type, abandon_focus_type):
+        if not {"reponse", "response"} & set(service.Response.get_fields_and_field_types()):
+            raise ValueError("音频响应缺少 reponse/response 字段")

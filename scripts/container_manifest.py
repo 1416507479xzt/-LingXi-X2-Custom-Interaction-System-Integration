@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def runtime_files(root):
     names = ['agent.py', 'feedback_dashboard.py', 'skills.yaml', 'requirements-lock.txt', 'VERSION']
     paths = [root / name for name in names]
-    for directory, pattern in [('x2_agent', '*.py'), ('scripts', '*.py'), ('data', '*.json'), ('docker', '*.sh')]:
+    for directory, pattern in [('x2_agent', '*.py'), ('scripts', '*.py'), ('scripts', '*.sh'), ('data', '*.json'), ('docker', '*.sh')]:
         paths.extend(sorted((root / directory).glob(pattern)))
     return {p.relative_to(root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
             for p in paths}

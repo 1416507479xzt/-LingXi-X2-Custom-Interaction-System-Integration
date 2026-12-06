@@ -11,10 +11,12 @@ import build_robot_bundle
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def build(output, wheelhouse):
+def build(output, wheelhouse, python_version='3.10', architecture='aarch64'):
     output = Path(output)
     output.mkdir(parents=True, exist_ok=True)
-    bundle = build_robot_bundle.build(wheelhouse, output / 'eldercare_x2_aarch64_py310.zip')
+    bundle_name = ('eldercare_x2_aarch64_py310.zip' if (python_version, architecture) == ('3.10', 'aarch64')
+                   else 'eldercare_x2_%s_py%s.zip' % (architecture, python_version.replace('.', '')))
+    bundle = build_robot_bundle.build(wheelhouse, output / bundle_name, python_version, architecture)
     with ZipFile(bundle) as archive:
         if archive.testzip() is not None:
             raise ValueError('Robot ZIP integrity check failed')
@@ -26,6 +28,8 @@ def build(output, wheelhouse):
             raise ValueError('Unexpected private data or media in robot bundle')
     copies = {
         'open_dining_dashboard.cmd': ROOT / 'open_dining_dashboard.cmd',
+        'start_robot_agent.cmd': ROOT / 'start_robot_agent.cmd',
+        'scripts/start_robot_agent.ps1': ROOT / 'scripts/start_robot_agent.ps1',
         'scripts/open_dining_dashboard.ps1': ROOT / 'scripts/open_dining_dashboard.ps1',
         'scripts/robot_project.py': ROOT / 'scripts/robot_project.py',
         '.env.example': ROOT / '.env.example',
@@ -50,10 +54,12 @@ def main():
     parser.add_argument('--output', type=Path, default=ROOT / 'dist/x2_v1_handoff')
     parser.add_argument('--wheelhouse', type=Path, default=ROOT / '.robot-wheelhouse')
     parser.add_argument('--download-wheels', action='store_true')
+    parser.add_argument('--python-version', default='3.10')
+    parser.add_argument('--architecture', choices=['aarch64', 'x86_64'], default='aarch64')
     args = parser.parse_args()
     if args.download_wheels:
-        build_robot_bundle.download_wheels(args.wheelhouse)
-    output = build(args.output, args.wheelhouse)
+        build_robot_bundle.download_wheels(args.wheelhouse, args.python_version, args.architecture)
+    output = build(args.output, args.wheelhouse, args.python_version, args.architecture)
     print('X2 v1 handoff ready:', output)
 
 

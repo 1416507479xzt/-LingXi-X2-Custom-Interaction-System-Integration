@@ -25,8 +25,8 @@ case "$mode" in
         sha256sum -c SHA256SUMS
         exec "$engine" load -i eldercare-x2-arm64.tar.gz
         ;;
-    dependencies|dashboard|preflight|full-agent|mic-probe|asr-probe|asr-diagnostic|tts-probe|motion-diagnostic|motion-probe) ;;
-    *) echo 'Usage: bash run.sh load|dependencies|preflight|full-agent|dashboard|mic-probe|asr-probe|asr-diagnostic|tts-probe|motion-diagnostic|motion-probe' >&2; exit 12;;
+    dependencies|dashboard|preflight|full-agent|mode-only-voice|mode-normal|mic-probe|asr-probe|asr-diagnostic|tts-probe|motion-diagnostic|motion-probe) ;;
+    *) echo 'Usage: bash run.sh load|dependencies|preflight|full-agent|mode-only-voice|mode-normal|dashboard|mic-probe|asr-probe|asr-diagnostic|tts-probe|motion-diagnostic|motion-probe' >&2; exit 12;;
 esac
 if [[ "$mode" == full-agent && "${X2_ONLY_VOICE_CONFIRMED:-0}" != 1 ]]; then
     echo 'First confirm native only_voice and stable standing; export X2_ONLY_VOICE_CONFIRMED=1 for this session.' >&2
@@ -39,6 +39,10 @@ options=(--rm --init --network host --ipc host --read-only
     --mount "type=bind,src=$PWD/state,dst=/var/lib/eldercare"
     -e "X2_ONLY_VOICE_CONFIRMED=${X2_ONLY_VOICE_CONFIRMED:-0}"
     -e "ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-0}")
+for variable in X2_AUDIO_PROFILE_OVERRIDE X2_AUDIO_INPUT_TOPIC X2_AUDIO_WAIT_SECONDS \
+    DOUBAO_SPEECH_TLS DOUBAO_SPEECH_CONNECT_RETRIES; do
+    if [[ -n "${!variable:-}" ]]; then options+=(-e "$variable=${!variable}"); fi
+done
 if [[ -t 0 ]]; then options+=(-it); fi
 if [[ "$engine" == podman ]]; then options+=(--userns keep-id); fi
 if [[ -r .env ]]; then
@@ -48,8 +52,14 @@ elif [[ "$mode" == full-agent || "$mode" == asr-* || "$mode" == tts-probe ]]; th
 fi
 if [[ "$mode" != dashboard && "$mode" != dependencies ]]; then
     sdk="${X2_SDK_DIR:-/home/agi/aimdk}"
-    [[ -r "$sdk/install/local_setup.bash" ]] || { echo 'Matching SDK install is not readable.' >&2; exit 22; }
+    [[ -d "$sdk" ]] || { echo 'Matching device SDK directory is not readable; set X2_SDK_DIR.' >&2; exit 22; }
     options+=(--mount "type=bind,src=$sdk,dst=/home/agi/aimdk,readonly")
+    if [[ -n "${X2_AIMDK_SETUP:-}" ]]; then
+        case "$X2_AIMDK_SETUP" in
+            "$sdk"/*) options+=(-e "X2_AIMDK_SETUP=/home/agi/aimdk/${X2_AIMDK_SETUP#"$sdk"/}") ;;
+            *) echo 'X2_AIMDK_SETUP must be inside mounted X2_SDK_DIR.' >&2; exit 22 ;;
+        esac
+    fi
     # Match the official PC2 model: host ROS, SDK, shared libraries and DDS.
     if [[ -d /opt/ros ]]; then options+=(--mount type=bind,src=/opt/ros,dst=/opt/ros,readonly); fi
     if [[ -d /usr/lib/aarch64-linux-gnu ]]; then

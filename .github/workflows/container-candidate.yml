@@ -68,14 +68,15 @@ jobs:
           docker run --rm --network none eldercare-x2:candidate
           result=$?
           set -e
-          test "$result" -eq 22
+          test "$result" -eq 20
 
       - name: Run offline regressions in the ARM64 image
         run: |
           docker run --rm --network none \
             --mount "type=bind,src=$GITHUB_WORKSPACE/tests,dst=/opt/eldercare/tests,readonly" \
             --entrypoint /usr/bin/python3 eldercare-x2:candidate \
-            -m unittest tests.test_aimdk_streaming tests.test_aimdk_transport \
+            -m unittest tests.test_cross_version_deployment tests.test_native_lifecycle tests.test_lifecycle tests.test_aimdk_runtime \
+              tests.test_aimdk_streaming tests.test_aimdk_transport \
               tests.test_asr_streaming tests.test_dialogue_quality tests.test_reply_style \
               tests.test_documented_motion_catalog tests.test_motion_probe tests.test_motion_diagnostic \
               tests.test_aimdk_expression_only tests.test_model_presentation tests.test_first_wake_greeting \
@@ -108,9 +109,10 @@ jobs:
           cp open_container_feedback.cmd image-artifact/open_container_feedback.cmd
           mkdir -p image-artifact/scripts
           cp scripts/open_dining_dashboard.ps1 image-artifact/scripts/
+          cp scripts/native_agent_control.sh image-artifact/scripts/
           printf 'ELDERCARE_IMAGE=%s\n' "$IMAGE_NAME:sha-$GITHUB_SHA" > image-artifact/image.env
           cd image-artifact
-          sha256sum eldercare-x2-arm64.tar.gz run.sh source-manifest.json > SHA256SUMS
+          find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
 
       - uses: actions/upload-artifact@v4
         with:

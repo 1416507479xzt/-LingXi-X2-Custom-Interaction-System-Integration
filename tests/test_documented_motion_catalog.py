@@ -27,9 +27,12 @@ class DocumentedMotionTests(unittest.IsolatedAsyncioTestCase):
         backend.lock = asyncio.Lock()
         backend.last_motion = float('-inf')
         backend.node = NS(get_clock=lambda: NS(now=lambda: NS(to_msg=lambda: 'now')))
-        backend.types = {k: NS(Request=lambda: NS(header=NS(stamp=None),
-            request=NS(header=NS(stamp=None)), motion=NS(value=0), area=NS(value=0)))
-            for k in ('emoji','mode','motion')}
+        backend.types = {
+            'emoji': NS(Request=lambda: NS()),
+            'mode': NS(Request=lambda: NS(request=NS(header=NS(stamp=None)))),
+            'motion': NS(Request=lambda: NS(header=NS(stamp=None), play_timestamp=99,
+                                            motion=NS(value=0), area=NS(value=0))),
+        }
         async def call(kind, request):
             if kind == 'mode':
                 return NS(header=NS(code=0), info=NS(action_desc=mode,status=NS(value=status)))
@@ -71,6 +74,16 @@ class DocumentedMotionTests(unittest.IsolatedAsyncioTestCase):
                 result=await backend.dispatch(None,name,lambda:True)
                 self.assertEqual(result[0]['status'],'blocked')
                 self.assertEqual([c.args[0] for c in backend._call.call_args_list],['mode'])
+
+    async def test_sdk_without_reserved_play_timestamp_is_supported(self):
+        backend = self.backend()
+        backend.types['motion'] = NS(Request=lambda: NS(header=NS(stamp=None),
+            motion=NS(value=0), area=NS(value=0)))
+        result = await backend.dispatch(None, 'wave_hands', lambda: True)
+        request = backend._call.call_args_list[-1].args[1]
+        self.assertEqual(request.header.stamp, 'now')
+        self.assertFalse(hasattr(request, 'play_timestamp'))
+        self.assertEqual(result[0]['status'], 'accepted')
 
     def test_model_may_choose_any_documented_name_or_no_gesture_without_numeric_parameters(self):
         context={**ModelDialogue().context(), 'capabilities':capabilities(backend='aimdk',enable_motion=True)}

@@ -898,7 +898,7 @@ class DoubaoAgent:
                 logger.info("agent <- gw  %s" % trunc(raw))
 
             if ftype == T["sync"]:
-                logger.info("agent     会话就绪 state=%s callbackType=%s"
+                logger.info("agent     会话连接建立（实际收音和云服务尚需确认） state=%s callbackType=%s"
                       % (f.get("state"), f.get("callbackType")))
                 if self.audio_active:
                     self.warm_connections()
@@ -1090,7 +1090,8 @@ def main():
     try:
         args = AgentConfig.from_args(parse_args())
         setup_logger("x2_agent", args.log_level, args.log_file)
-        asyncio.run(DoubaoAgent(args).run())
+        from .lifecycle import run_agent
+        asyncio.run(run_agent(DoubaoAgent(args)))
     except (ValueError, OSError) as error:
         raise SystemExit(str(error)) from error
     except KeyboardInterrupt:

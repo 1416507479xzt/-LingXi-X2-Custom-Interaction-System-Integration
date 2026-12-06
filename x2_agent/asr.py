@@ -6,6 +6,7 @@ import time
 import uuid
 from typing import AsyncIterator, Optional
 import websockets
+from .speech_connection import speech_session
 from .speech_protocol import (
     build_full_request, build_audio_packet, parse_server_message,
     MSG_ERROR, MSG_SERVER_FULL, FLAG_LAST_PACKET,
@@ -69,7 +70,7 @@ async def asr_stream_transcribe(chunks, key: str, resource_id: str,
         print("agent     ASR 热词提示已启用（%d项）" % len(hotwords))
     started = time.perf_counter()
     endpoint = endpoint or os.environ.get("ASR_WS_URL", ASR_WS_URL)
-    async with websockets.connect(endpoint, additional_headers=headers,
+    async with speech_session(endpoint, additional_headers=headers,
                                   compression=None, open_timeout=10,
                                   close_timeout=1) as ws:
         print("agent     [ASR 连接 %.0fms] 开始上传"
