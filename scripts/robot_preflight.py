@@ -42,12 +42,16 @@ def main():
         try:
             from aimdk_msgs.msg import ProcessedAudioOutput, AudioPlayback, FocusResponse
             from aimdk_msgs.srv import RequestAudioFocus, AbandonAudioFocus
+            from rclpy.type_support import check_for_type_support
+            for ros_type in (ProcessedAudioOutput, AudioPlayback, FocusResponse,
+                             RequestAudioFocus, AbandonAudioFocus):
+                check_for_type_support(ros_type)
             verify_audio_interfaces(ProcessedAudioOutput, AudioPlayback,
                                     RequestAudioFocus, AbandonAudioFocus)
             focus_fields = set(FocusResponse.get_fields_and_field_types())
             if not {"pkg_name", "focus_gain"} <= focus_fields:
                 raise ValueError("ROS FocusResponse 缺少 pkg_name 或 focus_gain")
-            print("ROS audio message/service fields OK")
+            print("ROS audio message/service fields and native type support OK")
         except Exception as exc:
             problems.append("ROS audio interface: " + str(exc))
     if problems:

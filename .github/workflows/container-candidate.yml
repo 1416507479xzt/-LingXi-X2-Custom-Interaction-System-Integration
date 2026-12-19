@@ -75,7 +75,7 @@ jobs:
           docker run --rm --network none \
             --mount "type=bind,src=$GITHUB_WORKSPACE/tests,dst=/opt/eldercare/tests,readonly" \
             --entrypoint /usr/bin/python3 eldercare-x2:candidate \
-            -m unittest tests.test_cross_version_deployment tests.test_native_lifecycle tests.test_lifecycle tests.test_aimdk_runtime \
+            -m unittest tests.test_bootstrap_robot_env tests.test_cross_version_deployment tests.test_native_lifecycle tests.test_lifecycle tests.test_aimdk_runtime \
               tests.test_aimdk_streaming tests.test_aimdk_transport \
               tests.test_asr_streaming tests.test_dialogue_quality tests.test_reply_style \
               tests.test_documented_motion_catalog tests.test_motion_probe tests.test_motion_diagnostic \
